@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ninewell, a village of nine minds</title>
+<meta name="description" content="Nine villagers who think for themselves, day and night, between a dark forest and the open sea.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'><path d='M4 0h1v1h1v1h1v1h1v1H1V3h1V2h1V1h1z' fill='%23b4513c'/><path d='M2 4h5v5H2z' fill='%23f3ead0'/><path d='M4 6h1v3H4z' fill='%235d3a36'/></svg>">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#2b1b2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ninewell">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=Jersey+20&family=Silkscreen&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="map" tabindex="0" aria-label="Village map. Once you enter, use the arrow keys to walk and Enter to talk to the nearest villager."></canvas>
+
+<header>
+  <h1>Ninewell</h1>
+  <p id="time">Finding the village…</p>
+</header>
+
+<button id="open-folk" class="opener" aria-controls="folk" hidden>Villagers</button>
+<div id="folk">
+  <button id="shut-folk" class="shut" aria-controls="folk">Hide</button>
+  <nav aria-label="Villagers" id="people"></nav>
+</div>
+
+<aside id="side">
+  <div class="tabs">
+    <button id="tab-talk" aria-pressed="true">Talk</button>
+    <button id="tab-news" aria-pressed="false">News</button>
+    <button id="tab-works" aria-pressed="false">Works</button>
+    <button id="tab-made" aria-pressed="false">Village</button>
+    <button id="fold" aria-expanded="true" aria-controls="talk news works made">Hide</button>
+  </div>
+  <div id="talk" aria-label="Conversations"></div>
+  <div id="news" role="log" aria-label="Everything that happens" hidden></div>
+  <div id="works" hidden></div>
+  <div id="made" hidden></div>
+</aside>
+
+<section id="card" hidden aria-live="polite"></section>
+
+<footer>
+  <button id="open-speak" class="opener" aria-controls="speak" hidden>Talk</button>
+  <form id="enter">
+    <label for="name">Your name</label>
+    <input id="name" maxlength="20" autocomplete="nickname" required>
+    <button class="main">Enter</button>
+  </form>
+  <form id="speak" hidden>
+    <div id="said" hidden aria-live="polite"><canvas></canvas><div><b></b><p></p></div></div>
+    <label for="words" id="to">Walk up to someone to talk</label>
+    <button type="button" id="shut-speak" class="shut" aria-controls="speak">Hide</button>
+    <input id="words" maxlength="300" autocomplete="off" disabled>
+    <button id="send" class="main" disabled>Say</button>
+    <div id="divine" hidden>
+      <div class="powers" role="group" aria-label="Your powers">
+        <button type="button" data-give="food" data-icon="food" disabled title="Four meals, and they eat at once if hungry"><span>Food</span></button>
+        <button type="button" data-give="water" data-icon="water" disabled title="Ends their thirst and fills their flask"><span>Water</span></button>
+        <button type="button" data-give="shelter" data-icon="shelter" disabled title="Repairs their whole house"><span>Shelter</span></button>
+        <button type="button" id="reveal" data-icon="reveal" disabled title="Everyone close enough to see will know you from then on. This cannot be undone."><span>Reveal</span></button>
+      </div>
+      <div class="powers" role="group" aria-label="Change the weather. Nobody will know it was you.">
+        <button type="button" data-sky="sun" data-icon="sun"><span>Sun</span></button>
+        <button type="button" data-sky="rain" data-icon="rain"><span>Rain</span></button>
+        <button type="button" data-sky="storm" data-icon="storm"><span>Storm</span></button>
+        <button type="button" data-sky="snow" data-icon="snow"><span>Snow</span></button>
+      </div>
+    </div>
+  </form>
+  <p id="notice" role="status"></p>
+</footer>
+<script type="module" src="game.js"></script>
+</body>
+</html>

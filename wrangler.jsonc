@@ -1,0 +1,12 @@
+{
+  "name": "ninewell",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "ai": { "binding": "AI", "remote": true },
+  "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "World" }] },
+  // Free plan only allows SQLite-backed objects.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }],
+  // Starts the village without a visitor, and restarts it if its alarm chain ever stops.
+  "triggers": { "crons": ["*/5 * * * *"] }
+}

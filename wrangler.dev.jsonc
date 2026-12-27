@@ -1,0 +1,9 @@
+{
+  // Local run with scripted stand-in minds: no Cloudflare login and no AI usage.
+  "name": "ninewell-offline",
+  "main": "test/dev-worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "durable_objects": { "bindings": [{ "name": "WORLD", "class_name": "World" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["World"] }]
+}

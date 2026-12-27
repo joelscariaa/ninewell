@@ -1,0 +1,152 @@
+:root {
+  --ink: #2b1b2b; --page: #f3ead0; --worn: #ddd0b4; --wood: #85583f; --bark: #5d3a36; --gold: #ebb545; --wine: #8a3438; --plate: #33243a;
+  --u: 3px; /* one enlarged pixel, the same size as in the village */
+  font: 20px/1.15 "Jersey 20", monospace; font-synthesis: none; font-variant-ligatures: none; color: var(--ink);
+}
+* { box-sizing: border-box; scrollbar-color: var(--wood) transparent; scrollbar-width: thin; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100dvh; overflow: hidden; background: #2a4164; -webkit-font-smoothing: none; }
+canvas { image-rendering: pixelated; }
+#map { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
+h1, h2 { font-family: "Jacquard 24", "Jersey 20", monospace; font-weight: 400; line-height: .9; margin: 0; }
+h3 { font: 16px/1.2 Silkscreen, monospace; margin: 1rem 0 .4rem; color: var(--wine); }
+p { margin: 0; }
+
+/* Cut stone keys. The dark rim has no corner pixels, and the key sinks when pressed. */
+button {
+  --face: #b2b4b2; --lit: #dcdbcc; --low: #888b95;
+  font: 16px/1 Silkscreen, monospace; color: var(--ink); background: var(--face); border: 0; border-radius: 0; margin: var(--u); padding: .5rem .7rem .7rem; cursor: pointer;
+  box-shadow: 0 calc(-1 * var(--u)) var(--ink), 0 var(--u) var(--ink), calc(-1 * var(--u)) 0 var(--ink), var(--u) 0 var(--ink), inset 0 var(--u) var(--lit), inset var(--u) 0 var(--lit), inset 0 calc(-2 * var(--u)) var(--low);
+}
+button:hover:enabled { --face: #c6c7c0; }
+button:active:enabled, button[aria-pressed=true] { padding: .7rem .7rem .5rem; box-shadow: 0 calc(-1 * var(--u)) var(--ink), 0 var(--u) var(--ink), calc(-1 * var(--u)) 0 var(--ink), var(--u) 0 var(--ink), inset 0 calc(2 * var(--u)) var(--low); }
+button.main { --face: #b4513c; --lit: #f0ab68; --low: #8a3438; color: #fff8e0; }
+button.main:hover:enabled { --face: #c65f45; }
+button[aria-pressed=true] { --face: var(--gold); --low: #cf8733; }
+button:disabled { cursor: default; color: #5d6072; --face: #a3a4a4; --lit: #b2b4b2; }
+:focus-visible { outline: var(--u) solid #fff8e0; outline-offset: var(--u); }
+
+aside, footer form, #card { border: 18px solid var(--wood); border-image: url(frame.svg) 18 / 18px repeat; background: url(parchment.svg) padding-box, var(--page) padding-box; }
+
+/* The village sign, hung from the top of the window. */
+header { position: fixed; left: 1.2rem; top: 0; pointer-events: none; }
+header::before { content: ''; position: absolute; left: 24px; right: 24px; top: 0; height: 21px; border: solid var(--ink); border-width: 0 6px; background: repeating-linear-gradient(#888b95 0 3px, var(--ink) 3px 6px) left / 6px 100% no-repeat, repeating-linear-gradient(#888b95 0 3px, var(--ink) 3px 6px) right / 6px 100% no-repeat; }
+h1 { margin: 21px 3px 0; padding: .1em .45em .16em; font-size: 64px; color: #f9df7c; text-shadow: 0 3px var(--ink), 3px 0 var(--ink), -3px 0 var(--ink), 0 -3px var(--ink), 0 6px var(--ink);
+  background: linear-gradient(#0000 calc(50% - 2px), #5d3a36 0 calc(50% + 1px), #0000 0), var(--wood);
+  box-shadow: 0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink), inset 0 3px #af7e50, inset 0 -6px var(--bark); }
+#time { width: max-content; margin: 6px 0 0 15px; padding: .15rem .7rem .25rem; background: var(--page); box-shadow: 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink), inset 0 -3px var(--worn); }
+
+/* Panels slide off to the left and leave a key behind. */
+#folk, #speak { transition: transform .22s steps(8), visibility .22s; }
+.away { transform: translateX(calc(-100% - 2rem)); visibility: hidden; }
+#speak.away { position: absolute; bottom: 0; }
+button.shut { font-size: 13px; padding: .35rem .5rem .5rem; }
+#folk { position: fixed; left: 1.2rem; top: 148px; width: 148px; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+#open-folk { position: fixed; left: 1.2rem; top: 148px; }
+#people { width: 148px; max-height: calc(100dvh - 390px); overflow: auto; padding: 3px; display: flex; flex-direction: column; gap: 6px; }
+#people button, #people button[aria-pressed=true] { flex: none; display: flex; align-items: flex-end; gap: .4rem; margin: 0; padding: 0 .4rem 0 0; font: 20px/1 "Jersey 20", monospace; text-align: left; color: #fff8e0; background: #5d3a36; box-shadow: 0 3px var(--ink), 0 -3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink), inset 0 3px var(--wood); height: 38px; }
+#people button[aria-pressed=true] { background: #b4513c; box-shadow: 0 3px var(--ink), 0 -3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink), inset 0 3px #f0ab68; }
+#people span { align-self: center; }
+
+aside { position: fixed; right: 0; top: 0; bottom: 0; width: 340px; display: flex; flex-direction: column; }
+aside.folded { bottom: auto; width: auto; }
+aside.folded > div:not(.tabs), aside.folded .tabs button:not(#fold) { display: none; }
+.tabs { display: grid; grid-template-columns: repeat(4, auto); gap: 3px; padding: .3rem .3rem .6rem; border-bottom: 3px solid var(--worn); }
+.tabs button:not(#fold) { font-size: 13px; padding-inline: .2rem; }
+#fold { order: -1; grid-column: 4; justify-self: end; font-size: 13px; }
+.folded .tabs { display: block; padding: 0; border: 0; }
+.folded #fold { font-size: 16px; }
+.chat { margin: 0 0 .8rem; padding-bottom: .3rem; background: #fff8e0; box-shadow: inset 0 3px #fffdf2, inset 0 -3px var(--worn); }
+.chat header { position: static; display: flex; align-items: flex-end; gap: 3px; padding: .35rem .5rem 0; background: var(--worn); }
+.chat header::before { content: none; }
+.chat header div { margin-left: .4rem; padding-bottom: .3rem; line-height: 1; }
+.chat header b { display: block; font-weight: 400; color: var(--wine); }
+.chat header span { font-size: 18px; color: #5d4a3f; }
+.line { margin: .4rem .6rem; overflow-wrap: anywhere; }
+.line b { font-weight: 400; color: var(--wine); }
+.line.other b { color: #2d6048; }
+.empty { color: #5d4a3f; }
+.pick { display: flex; margin: 0 0 .8rem; }
+.pick button { flex: 1; font-size: 13px; }
+.work { margin: 0 0 1.2rem; }
+.work h4 { font: 400 30px/.95 "Jacquard 24", "Jersey 20", monospace; margin: 0; color: var(--wine); }
+.work .by { color: #5d4a3f; margin: .15rem 0 .4rem; }
+.work .text { white-space: pre-line; overflow-wrap: anywhere; margin-bottom: .4rem; }
+.work a { color: #33567a; }
+.canvas { margin: 0 0 .6rem; padding: 6px; background: var(--wood); box-shadow: inset 0 3px #af7e50, inset 0 -3px var(--bark), 0 3px var(--ink); }
+.canvas canvas { display: block; width: 100%; }
+#talk, #news, #works, #made { flex: 1; min-height: 0; overflow-y: auto; padding: .6rem .7rem; }
+.entry { margin: 0 0 .7rem; overflow-wrap: anywhere; }
+#made .entry { margin: 0 0 .25rem; }
+.entry b { font-weight: 600; color: var(--wine); }
+.entry.visitor b { color: #2d6048; }
+.entry.event { color: #7b533c; }
+.entry.thought { color: #404e70; }
+.entry.invention, .entry.built, .entry.art, .entry.read, .entry.wedding, .entry.birth, .entry.awake { padding: .35rem .5rem; color: #fff8e0; background: #3e6b48; box-shadow: inset 0 3px #66a048, inset 0 -3px #285a3f; }
+.entry.built { background: #85583f; box-shadow: inset 0 3px #af7e50, inset 0 -3px #5d3a36; }
+.entry.wedding, .entry.birth { background: #a55072; box-shadow: inset 0 3px #d5809a, inset 0 -3px #6b3455; }
+.entry.art { background: #a2562d; box-shadow: inset 0 3px #cf8733, inset 0 -3px #6a3530; }
+.entry.read { background: #33567a; box-shadow: inset 0 3px #5f97a8, inset 0 -3px #2a4164; }
+.entry.awake { background: #5a4a86; box-shadow: inset 0 3px #a78bd0, inset 0 -3px #33245a; }
+
+#card { position: fixed; left: 188px; top: 148px; width: 336px; max-height: calc(100dvh - 430px); min-height: 200px; overflow-y: auto; }
+#card > p, #card > h3, #card > ul { margin: .5rem .8rem; overflow-wrap: anywhere; }
+#card > :last-child { margin-bottom: .8rem; }
+#card ul { padding: 0; list-style: none; }
+#card li { margin-bottom: .35rem; padding-left: 15px; background: linear-gradient(var(--wine) 0 0) 0 9px / 6px 6px no-repeat; }
+.plate { padding: .7rem .8rem .8rem; background: var(--plate); color: var(--page); box-shadow: inset 0 3px #57405e, inset 0 -3px var(--ink); }
+.who { display: flex; gap: .7rem; align-items: flex-end; margin-bottom: .6rem; }
+.who canvas, #said canvas { flex: none; background: #5f97a8; box-shadow: 0 0 0 3px var(--ink), inset 0 -12px #437391; }
+.who h2 { font-size: 40px; color: #f9df7c; }
+.waking { color: #c6b2e8; }
+.question { padding: .5rem .6rem; background: var(--worn); color: #404e70; }
+#card .close { float: right; font-size: 0; margin: 0; padding: 6px; width: 30px; height: 30px; }
+#card .close::before { content: 'x'; font-size: 16px; display: block; margin-top: -3px; }
+#card dl { display: grid; grid-template-columns: auto 1fr 2rem; gap: 2px .6rem; align-items: center; margin: 0; }
+#card dd { margin: 0; text-align: right; }
+meter { display: block; width: 100%; height: 12px; appearance: none; border: 0; background: none; -webkit-mask: repeating-linear-gradient(90deg, #000 0 9px, #0000 9px 12px); mask: repeating-linear-gradient(90deg, #000 0 9px, #0000 9px 12px); }
+@supports (-moz-appearance: none) { meter { background: #57405e; } }
+meter::-webkit-meter-inner-element { display: block; height: 12px; }
+meter::-webkit-meter-bar { height: 12px; background: #57405e; border: 0; border-radius: 0; }
+meter::-webkit-meter-optimum-value, meter::-webkit-meter-suboptimum-value, meter::-webkit-meter-even-less-good-value { background: linear-gradient(#fff6 0 3px, #0000 0 9px, #0003 0) , var(--bar); height: 100%; }
+meter::-moz-meter-bar { background: var(--bar) !important; }
+
+footer { position: fixed; left: 1.2rem; bottom: 1rem; right: 360px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: .7rem; pointer-events: none; }
+footer > * { pointer-events: auto; }
+form { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
+footer form { padding: 0; }
+form > * { margin-inline: .5rem; }
+label { font-weight: 600; }
+input { font: inherit; min-width: 0; margin: 3px; padding: .4rem .6rem; border: 0; border-radius: 0; background: #fff8e0; color: var(--ink); box-shadow: 0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink), inset 0 3px var(--worn); }
+#enter { padding: .5rem .2rem; }
+#words { flex: 1 1 60%; margin-left: .7rem; }
+#speak { width: 590px; max-width: 100%; padding-block: .4rem; }
+#speak label { flex: 1 1 60%; margin-top: .3rem; }
+#shut-speak { margin-right: .7rem; }
+#said { flex-basis: 100%; display: flex; gap: .8rem; align-items: flex-start; margin: -.4rem 0 .2rem; padding: .7rem .8rem; background: var(--plate); color: #fff8e0; box-shadow: inset 0 3px #57405e, inset 0 -3px var(--ink); }
+#said b { font: 16px/1 Silkscreen, monospace; color: #f9df7c; }
+#said p { margin-top: .3rem; line-height: 1.2; min-height: 2.4em; overflow-wrap: anywhere; }
+#divine { flex-basis: 100%; margin: 0 .3rem; }
+.powers { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.powers button { display: flex; align-items: center; gap: .35rem; padding-inline: .45rem .55rem; }
+.icon { margin: -4px 0 -2px; }
+#notice:not(:empty) { flex: 1 1 13rem; max-width: max-content; padding: .4rem .7rem .5rem; background: var(--page); box-shadow: 0 -3px var(--ink), 0 3px var(--ink), -3px 0 var(--ink), 3px 0 var(--ink), inset 0 -3px var(--worn); }
+
+@media (max-width: 760px) {
+  aside, footer form, #card { border-width: 12px; border-image-width: 12px; }
+  header { left: .6rem; } footer { left: .4rem; right: .4rem; }
+  h1 { font-size: 40px; }
+  
+  #folk { left: 0; right: 0; width: auto; top: 108px; flex-direction: row; align-items: center; padding-left: .6rem; }
+  #folk .shut { flex: none; } #open-folk { left: .6rem; top: 111px; }
+  #people { width: auto; flex: 1; min-width: 0; padding: 6px .6rem; flex-direction: row; gap: 9px; }
+  #card { left: .4rem; right: .4rem; width: auto; top: 162px; max-height: 58dvh; z-index: 2; }
+  aside { top: auto; width: 100%; height: 36dvh; }
+  aside.folded { top: .4rem; right: .4rem; height: auto; }
+  #notice:not(:empty) { flex-basis: 100%; }
+  .powers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; } .powers button { flex-direction: column; margin: 3px 0; padding-inline: 0; font-size: 12px; }
+  footer { bottom: calc(36dvh + .5rem); }
+  body:has(aside.folded) footer { bottom: .5rem; }
+}
+@media (max-height: 760px) and (min-width: 761px) { h1 { font-size: 48px; } #folk, #open-folk, #card { top: 128px; } }
+@media (prefers-reduced-motion: reduce) { #folk, #speak { transition: none; } }

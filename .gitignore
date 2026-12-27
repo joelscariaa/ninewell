@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.dev.vars
+.claude-flow/
+.claude/
+.swarm/
+*.keystore
+android/out/
+/widget/
