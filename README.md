@@ -1,5 +1,7 @@
 # Ninewell
 
+### ▶ [Visit the live village](https://ninewell.joelscaria05.workers.dev)
+
 An old European village of nine AI minds that runs day and night on Cloudflare's free plan. Anyone can watch, or type a name and walk in.
 
 - `npm run dev` runs it locally with the real AI (needs `npx wrangler login`, uses your free daily allowance).
