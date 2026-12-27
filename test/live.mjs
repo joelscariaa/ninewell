@@ -13,15 +13,17 @@ rude.send({ t: 'say', to: 'clara', text: 'hi' });
 await until(() => rude.got.find(m => m.t === 'closed'), 'nobody speaks before entering');
 me.send({ t: 'enter', name: 'Clara' });
 await until(() => me.got.find(m => m.t === 'denied'), 'villager names are taken');
-me.send({ t: 'enter', name: ' Joel  Scaria ' }); other.send({ t: 'enter', name: 'Zoë' });
+me.send({ t: 'enter', name: ' Joel  Scaria ' });
+await until(() => me.got.find(m => m.t === 'denied' && /taken/.test(m.why)), 'the Creator\'s name needs the key');
+me.send({ t: 'enter', name: ' Offline Creator Key ' }); other.send({ t: 'enter', name: 'Zoë' });
 await until(() => me.got.find(m => m.t === 'welcome') && other.got.find(m => m.t === 'welcome'), 'both enter with only a name');
 const state = () => watcher.got.findLast(m => m.t === 'state');
 await until(() => state()?.players.length === 2, 'both visitors are visible');
 const name = state().players.map(p => p.name).find(n => n !== 'Zoë');
 assert.equal(name, 'Joel Scaria');
 assert.equal(me.got.find(m => m.t === 'welcome').creator, true); assert.ok(!other.got.find(m => m.t === 'welcome').creator);
-assert.ok(!JSON.stringify(watcher.got).includes('"creator"'), 'nobody is told who the Creator is');
-for (const m of [{ t: 'reveal' }, { t: 'sky', kind: 'storm' }, { t: 'give', kind: 'food', to: 'clara' }]) { const n = other.got.length; other.send(m); await until(() => other.got.slice(n).find(q => q.t === 'silent' && /Only the Creator/.test(q.why)), `${m.t} is refused`); }
+assert.ok(!/"creator"|creator key/i.test(JSON.stringify([watcher.got, other.got.filter(m => m.t !== 'welcome')])), 'nobody is told who the Creator is, or the key');
+for (const m of [{ t: 'reveal' }, { t: 'give', kind: 'food', to: 'clara' }]) { const n = other.got.length; other.send(m); await until(() => other.got.slice(n).find(q => q.t === 'silent' && /Only the Creator/.test(q.why)), `${m.t} is refused`); }
 
 const talkTo = async (who, id, text) => {
   const q = state().people.find(q => q.id === id), [x, y] = posAt(q, Date.now()), from = watcher.got.length;
@@ -41,11 +43,12 @@ await new Promise(r => setTimeout(r, 1500));
 await talkTo(other, b.id, 'follow me');
 other.send({ t: 'move', x: 24, y: 20 });
 await until(() => act(b.id).act === 'follow' && Math.hypot(act(b.id).x - 24, act(b.id).y - 20) < 4, 'they follow');
-await new Promise(r => setTimeout(r, 8000)); // powers rest between uses
-me.send({ t: 'sky', kind: 'snow' });
+other.send({ t: 'sky', kind: 'snow' });
 const before = watcher.got.length;
 await until(() => state().sky === 'snow', 'it snows');
-assert.ok(!watcher.got.slice(before - 3).some(m => m.t === 'log' && /snow/.test(m.e.text) && /joel/i.test(JSON.stringify(m.e))), 'the snow has no name on it');
+assert.ok(!watcher.got.slice(before - 3).some(m => m.t === 'log' && /snow/.test(m.e.text) && /joel|zoë/i.test(JSON.stringify(m.e))), 'the snow has no name on it');
+me.send({ t: 'sky', kind: 'sun' });
+await until(() => me.got.find(m => m.t === 'silent' && /only just turned/.test(m.why)), 'the sky rests between changes');
 await talkTo(other, b.id, 'go fishing');
 await until(() => act(b.id).act === 'fish', 'they go and fish when asked');
 const line = await until(() => watcher.got.find(m => m.t === 'log' && m.e.kind === 'talk' && state().people.some(p => p.id === m.e.to)), 'the villagers gossip afterwards', 50000);

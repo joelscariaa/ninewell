@@ -5,8 +5,9 @@ import { BY_ID, BY_NAME } from './people.js';
 import { budget, speak, answer, plainAnswer, knows, gossip, reflect, compose, openBook, study, CREATOR_LIMIT } from './minds.js';
 
 const TICK = 5000;
-// Only a visitor who enters under this name holds the Creator's powers. It is never sent to browsers.
-const CREATOR = 'joel scaria';
+const SKY_REST = 30000; // shared by all visitors, so the sky cannot be made to flicker
+// The name everyone sees. Only typing the CREATOR_KEY secret gives it, so nobody else can enter under it.
+const CREATOR = 'Joel Scaria';
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 export class World extends DurableObject {
@@ -204,12 +205,14 @@ export class World extends DurableObject {
     let m;
     try { m = JSON.parse(typeof raw === 'string' && raw.length < 2000 ? raw : ''); } catch { return ws.close(1008, 'Bad message'); }
     if (m?.t === 'enter' && !me.name) {
-      const name = String(m.name ?? '').replace(/[^\p{L}\p{M}\p{N} '-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20);
+      const key = this.env.CREATOR_KEY?.trim().toLowerCase(), creator = !!key && String(m.name ?? '').trim().toLowerCase() === key;
+      const name = creator ? CREATOR : String(m.name ?? '').replace(/[^\p{L}\p{M}\p{N} '-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20);
       if (!name) return this.send({ t: 'denied', why: 'Type a name to enter.' }, ws);
       if (BY_NAME[name.toLowerCase()]) return this.send({ t: 'denied', why: `${name} already lives here. Choose another name.` }, ws);
-      const p = { id: crypto.randomUUID(), name, x: 24, y: 20, creator: name.toLowerCase() === CREATOR };
+      if (!creator && name.toLowerCase() === CREATOR.toLowerCase()) return this.send({ t: 'denied', why: 'That name is taken. Choose another name.' }, ws);
+      const p = { id: crypto.randomUUID(), name, x: 24, y: 20, creator };
       ws.serializeAttachment(p);
-      this.send({ t: 'welcome', id: p.id, creator: p.creator }, ws);
+      this.send({ t: 'welcome', id: p.id, name, creator }, ws);
       return this.send(this.view());
     }
     if (!me.name) return ws.close(1008, 'Enter first');
@@ -220,9 +223,9 @@ export class World extends DurableObject {
       this.send({ t: 'moved', id: me.id, x, y });
       if (this.lead(Date.now())) this.send(this.view());
     } else if (m?.t === 'say') await this.hear(ws, me, m);
-    else if (['give', 'sky', 'reveal'].includes(m?.t) && !me.creator) this.send({ t: 'silent', why: 'Only the Creator can do that.' }, ws);
+    else if (['give', 'reveal'].includes(m?.t) && !me.creator) this.send({ t: 'silent', why: 'Only the Creator can do that.' }, ws);
     else if (m?.t === 'give') await this.give(ws, me, m);
-    else if (m?.t === 'sky') await this.weather(ws, me, m);
+    else if (m?.t === 'sky') await this.weather(ws, m);
     else if (m?.t === 'reveal') await this.reveal(ws, me);
   }
 
@@ -263,11 +266,11 @@ export class World extends DurableObject {
   }
 
   // The sky changes and nobody can tell why: no name, no light, no witness.
-  async weather(ws, me, m) {
-    const now = Date.now(), wait = Math.ceil(((me.gaveAt || 0) + 8000 - now) / 1000);
-    if (wait > 0) return this.send({ t: 'silent', why: `Your power returns in ${wait} seconds.` }, ws);
+  async weather(ws, m) {
+    const now = Date.now(), wait = Math.ceil(((this.skyAt || 0) + SKY_REST - now) / 1000);
+    if (wait > 0) return this.send({ t: 'silent', why: `The sky has only just turned. Try again in ${wait} seconds.` }, ws);
     if (!setSky(this.s, m.kind, now)) return;
-    ws.serializeAttachment({ ...me, gaveAt: now });
+    this.skyAt = now;
     this.send({ t: 'silent', why: 'The sky obeys. Nobody can tell it was you.' }, ws);
     this.send(this.view());
     await this.save();

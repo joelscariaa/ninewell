@@ -20,7 +20,7 @@ const AI = {
 };
 export class World extends Real {
   constructor(ctx, env) {
-    super(ctx, { ...env, AI });
+    super(ctx, { ...env, AI, CREATOR_KEY: 'offline creator key' });
     // A new local village opens in the evening, when people gather and talk.
     ctx.blockConcurrencyWhile(async () => { if (Date.now() - this.s.born < 5000) { this.culture.born = this.s.born -= DAY_MS / 2; if (env.BOOKS) { this.s.chest = true; this.s.sites.library.level = 1; this.s.inventions.push({ key: 'pot', name: 'pot', by: 'matteo', day: 1 }); Object.assign(this.s.people.agnes, { muse: 3 }); Object.assign(this.s.people.elsie, { muse: 3 }); Object.assign(this.s.people.isolde, { book: 3, wonder: 'tides' }); } } });
   }

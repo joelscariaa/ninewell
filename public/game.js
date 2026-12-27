@@ -5,7 +5,7 @@ const $ = id => document.getElementById(id);
 const cv = $('map'), g = cv.getContext('2d');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const T = art.T, PIX = '"Jersey 20", monospace';
-let S = null, skew = 0, ws, myId = null, myName = null, me = null, route = [], picked = null, target = null, cam = null, creator = false, retry = 1000;
+let S = null, skew = 0, ws, myId = null, typed = null, myName = null, me = null, route = [], picked = null, target = null, cam = null, creator = false, retry = 1000;
 const keys = new Set();
 let waiting = null, heardAt = 0;
 const now = () => Date.now() + skew;
@@ -18,7 +18,7 @@ function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.onopen = () => {
     retry = 1000; tell('');
-    if (myName) ws.send(JSON.stringify({ t: 'enter', name: myName })); // back after a dropped line
+    if (typed) ws.send(JSON.stringify({ t: 'enter', name: typed })); // back after a dropped line
   };
   ws.onmessage = e => on(JSON.parse(e.data));
   ws.onclose = () => {
@@ -37,8 +37,8 @@ function on(m) {
   } else if (m.t === 'history') { $('news').replaceChildren(); m.log.forEach(addLog); readShelf(m.log); }
   else if (m.t === 'log') { addLog(m.e); if (m.e.kind === 'art' || m.e.kind === 'read') readShelf(); }
   else if (m.t === 'moved') { const p = S?.players.find(p => p.id === m.id); if (p) { p.x = m.x; p.y = m.y; } }
-  else if (m.t === 'welcome') { creator = !!m.creator; setEntered(m.id); $('divine').hidden = !creator; tell(`${matchMedia('(pointer: coarse)').matches ? 'Tap the ground' : 'Use the arrow keys, or click the ground,'} to walk. A boat waits at the pier.`); const tip = $('notice').textContent; setTimeout(() => { if ($('notice').textContent === tip) tell(''); }, 9000); cv.focus(); }
-  else if (m.t === 'denied') { myName = null; tell(m.why); }
+  else if (m.t === 'welcome') { creator = !!m.creator; myName = m.name; setEntered(m.id); $('gifts').hidden = !creator; tell(`${matchMedia('(pointer: coarse)').matches ? 'Tap the ground' : 'Use the arrow keys, or click the ground,'} to walk. A boat waits at the pier.`); const tip = $('notice').textContent; setTimeout(() => { if ($('notice').textContent === tip) tell(''); }, 9000); cv.focus(); }
+  else if (m.t === 'denied') { typed = null; tell(m.why); }
   else if (m.t === 'silent') { waiting = null; tell(m.why); }
 }
 function setEntered(id) {
@@ -207,7 +207,7 @@ $('name').value = localStorage.getItem('name') || '';
 $('enter').onsubmit = e => {
   e.preventDefault(); const name = $('name').value.trim();
   if (ws.readyState !== 1) return tell('The village is not connected yet. Try again in a moment.');
-  myName = name; localStorage.setItem('name', name); ws.send(JSON.stringify({ t: 'enter', name }));
+  typed = name; localStorage.setItem('name', name); ws.send(JSON.stringify({ t: 'enter', name }));
 };
 $('speak').onsubmit = e => {
   e.preventDefault(); const text = $('words').value.trim();

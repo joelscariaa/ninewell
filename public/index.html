@@ -50,7 +50,7 @@
   <button id="open-speak" class="opener" aria-controls="speak" hidden>Talk</button>
   <form id="enter">
     <label for="name">Your name</label>
-    <input id="name" maxlength="20" autocomplete="nickname" required>
+    <input id="name" maxlength="60" autocomplete="nickname" required>
     <button class="main">Enter</button>
   </form>
   <form id="speak" hidden>
@@ -59,8 +59,8 @@
     <button type="button" id="shut-speak" class="shut" aria-controls="speak">Hide</button>
     <input id="words" maxlength="300" autocomplete="off" disabled>
     <button id="send" class="main" disabled>Say</button>
-    <div id="divine" hidden>
-      <div class="powers" role="group" aria-label="Your powers">
+    <div id="divine">
+      <div id="gifts" class="powers" role="group" aria-label="Your powers" hidden>
         <button type="button" data-give="food" data-icon="food" disabled title="Four meals, and they eat at once if hungry"><span>Food</span></button>
         <button type="button" data-give="water" data-icon="water" disabled title="Ends their thirst and fills their flask"><span>Water</span></button>
         <button type="button" data-give="shelter" data-icon="shelter" disabled title="Repairs their whole house"><span>Shelter</span></button>
