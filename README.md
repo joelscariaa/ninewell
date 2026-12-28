@@ -27,6 +27,10 @@ An old European village of nine AI minds that runs day and night on Cloudflare's
 - `public/sound.js` makes every sound in code.
 - `npm run dev:offline -- --var LATE:1` opens a village at nightfall with a past behind it.
 
+## Watching from the sky
+
+Anyone can watch without entering: drag to move over the map, scroll or pinch to zoom, or use the arrow keys and + and -. Follow hands the view back to whoever is talking, or to you once you are inside.
+
 ## Android app
 
 `Ninewell.apk` puts a window of the village on an Android home screen (Android 8 or later). It sleeps, asks `/now` for news once a minute while the screen is on, and opens the real page for a few seconds only when something happened (at most every three minutes) or on a tap. Arrows choose a villager, Watch shows half a minute of movement, Talk opens the village beside them. The same check raises phone alerts for letters, births, weddings and discoveries (`ALERTS` in `src/sim.js`); a tap opens the letters or the history book. Alerts need the window on the home screen, and wait until the screen is next on. `bash android/build.sh` builds it with Android Studio's own tools. The window shows the live site with everything but the map hidden, so renaming `#map`, `#people` or `#time` in the page breaks it. Raise `versionCode` for each new version and keep `android/ninewell.keystore`: a phone refuses an update signed with another key.

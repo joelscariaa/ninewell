@@ -175,6 +175,8 @@ function practise(s, p, what, now) {
 }
 export const SKILL = { farm: 'farming', fish: 'fishing', wood: 'woodcutting', flax: 'cutting flax', clay: 'digging clay', stone: 'quarrying', make: 'making things', repair: 'building', care: 'healing', write: 'making words sing', paint: 'painting', learn: 'reading' };
 
+// What a visitor may read of a memory: that a letter was left or answered, never its words. Those are between the writer and the Creator.
+export const openly = m => ({ ...m, text: m.text.replace(/^(I left a letter for the Creator under the oak|In a dream a voice answered my letter): [^]*$/, '$1.') });
 export function remember(p, day, text, weight = 1) {
   if (!text) return;
   p.mem.push({ day, text: String(text).slice(0, 180), weight });
@@ -531,7 +533,7 @@ function finish(s, p, now, c, rnd) {
     p.food = Math.floor(p.food * (has(s, 'granary') ? 0.9 : 0.7)); // food does not keep overnight
     for (const text of p.dreams.splice(0)) {
       remember(p, c.day, `In a dream a voice answered my letter: "${text}"`, 5); rouse(s, p, 4, now); p.belief = clamp(p.belief + 6, 0, 100);
-      p.news = { from: null, hops: 0, text: `I left a letter under the oak, and in a dream a voice answered: "${text}"`.slice(0, 260) };
+      p.news = { from: null, hops: 0, text: 'I left a letter under the oak, and in a dream a voice answered it.' };
     }
   }
   else if (job === 'rest') p.energy = clamp(p.energy + 20, 0, 100);

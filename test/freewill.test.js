@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY_MS } from '../public/world.js';
-import { newWorld, step, heed, heartOf, propose, mayCourt, ageOf, note } from '../src/sim.js';
+import { newWorld, step, heed, heartOf, propose, mayCourt, ageOf, note, openly } from '../src/sim.js';
 import { reflect, suits, compose } from '../src/minds.js';
 
 const seeded = (n = 1) => () => ((n = (n * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -67,4 +67,9 @@ test('a phone hears of letters, births, weddings and finds, once each, however m
   for (let i = 0; i < 300; i++) note(s, T0 + 9, 'talk', 'chatter');
   assert.deepEqual(s.alerts.map(a => a.kind), ['letter', 'found']);
   for (let i = 0; i < 30; i++) note(s, T0 + 10 + i, 'birth', 'b'); assert.equal(s.alerts.length, 20);
+});
+
+test('visitors see that a letter was left or answered, never its words', () => {
+  for (const text of ['I left a letter for the Creator under the oak: "my secret\nand more"', 'In a dream a voice answered my letter: "my secret']) assert.ok(!/secret|more/.test(openly({ day: 1, text }).text));
+  assert.equal(openly({ day: 1, text: 'Tobias said: "good morning"' }).text, 'Tobias said: "good morning"');
 });

@@ -13,7 +13,7 @@ const meet = /^#talk=([a-z]+)$/.exec(location.hash)?.[1], page = { '#letters': '
 const now = () => Date.now() + skew;
 const person = id => S?.people.find(p => p.id === id);
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-let hush = 0;
+let hush = 0, greeted = false;
 const tell = (text, stay) => { // one message at a time, always in the same place; it leaves by itself unless something is still going on
   $('notice').firstChild.textContent = text; $('notice').hidden = !text; clearTimeout(hush);
   if (text && !stay) hush = setTimeout(() => tell(''), 8000);
@@ -24,6 +24,7 @@ function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.onopen = () => {
     retry = 1000; tell(page === 'post' && !typed ? 'A letter waits for the Creator. Enter with your name to read it.' : '', true);
+    if (!typed && page !== 'post' && !greeted) { greeted = true; tell(matchMedia('(pointer: coarse)').matches ? 'Drag to look around the village. Pinch to come closer.' : 'Drag to look around the village. Scroll to come closer.'); }
     if (typed) ws.send(JSON.stringify({ t: 'enter', name: typed })); // back after a dropped line
   };
   ws.onmessage = e => on(JSON.parse(e.data));
@@ -249,7 +250,7 @@ const TITLES = { folk: 'People', gossip: 'Gossip', works: 'Works', days: 'Histor
 const narrow = () => innerWidth <= 760;
 let open = null, from = null, low = true;
 function show(name, id = null) {
-  const was = open; from = name === 'card' ? (was === 'card' ? from : was) : null; open = name; picked = name === 'card' ? id : null;
+  const was = open; from = name === 'card' ? (was === 'card' ? from : was) : null; open = name; picked = name === 'card' ? id : null; if (picked) sky = null; // look at whoever was chosen
   $('win').hidden = !name; $('back').hidden = !from;
   for (const k of Object.keys(TITLES)) $(k).hidden = k !== name;
   for (const b of document.querySelectorAll('[data-open]')) b.setAttribute('aria-pressed', b.dataset.open === (from || name));
@@ -281,7 +282,7 @@ $('name').value = localStorage.getItem('name') || '';
 $('enter').onsubmit = e => {
   e.preventDefault(); const name = $('name').value.trim();
   if (ws.readyState !== 1) return tell('The village is not connected yet. Try again in a moment.');
-  localStorage.setItem('name', name); typed = name; ws.send(JSON.stringify({ t: 'enter', name }));
+  localStorage.setItem('name', name); typed = name; follow(); ws.send(JSON.stringify({ t: 'enter', name }));
 };
 $('speak').onsubmit = e => {
   e.preventDefault(); const text = $('words').value.trim();
@@ -310,21 +311,53 @@ for (const b of document.querySelectorAll('[data-sky]')) b.onclick = () => { tel
 
 const DIR = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 addEventListener('keydown', e => {
-  if (!me || /INPUT|BUTTON/.test(e.target.tagName)) return;
+  if (/INPUT|BUTTON/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return;
+  if (e.key === '+' || e.key === '=') zoomBy(1.5); if (e.key === '-') zoomBy(1 / 1.5);
   if (DIR[e.code]) { keys.add(e.code); route = []; seek = null; e.preventDefault(); }
   if (e.code === 'Enter' && target) { setLow(true); $('words').focus(); e.preventDefault(); }
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
 $('words').onkeydown = e => { if (e.key === 'Escape') { cv.focus(); e.stopPropagation(); } }; // first out of the words, then out of the box
 
-cv.onpointerdown = e => {
+/* ---------- watching from the sky ---------- */
+// Drag to look anywhere, scroll or pinch to come nearer. With no hand on it, the view goes back to following somebody.
+let sky = null, zoom = null; // sky: the middle of a view moved by hand, in village dots. zoom: enlarged so many times, or as usual
+const middle = () => [cam.x + (lo.width - cam.side) / 2, cam.y + lo.height / 2];
+const closest = 6, usual = () => innerWidth > 760 && (me || picked) ? 3 : 2;
+function zoomBy(f, px, py) {
+  if (!cam) return;
+  const dpr = devicePixelRatio || 1, least = cam.least / dpr, was = zoom ?? usual(), next = Math.max(least, Math.min(closest, was * f)), K = enlarge(next * dpr, cam.least);
+  if (!me && !picked || sky) { // the spot under the hand stays under the hand
+    const [mx, my] = sky || middle(), sx = px === undefined ? 0 : px * dpr - (cv.width - cam.side * cam.K) / 2, sy = py === undefined ? 0 : py * dpr - cv.height / 2;
+    sky = [mx + sx / cam.K - sx / K, my + sy / cam.K - sy / K];
+  }
+  zoom = next;
+}
+const enlarge = (k, least) => Math.max(least, k < 1.6 ? k : Math.round(k)); // whole dots, but for the widest view
+const follow = () => { sky = zoom = null; };
+$('nearer').onclick = () => zoomBy(1.5); $('farther').onclick = () => zoomBy(1 / 1.5); $('follow').onclick = () => { follow(); cv.focus(); };
+cv.addEventListener('wheel', e => { e.preventDefault(); zoomBy(Math.exp(-Math.max(-150, Math.min(150, e.deltaMode ? e.deltaY * 33 : e.deltaY)) * (e.ctrlKey ? .01 : .002)), e.clientX, e.clientY); }, { passive: false });
+
+const hands = new Map(); let dragged = false;
+cv.onpointerdown = e => { if (e.button) return; if (!hands.size) dragged = false; hands.set(e.pointerId, [e.clientX, e.clientY, e.clientX, e.clientY]); try { cv.setPointerCapture(e.pointerId); } catch { /* the hand is already gone */ } };
+cv.onpointermove = e => {
+  const h = hands.get(e.pointerId); if (!h || !cam) return;
+  const spread = () => { const [a, b] = [...hands.values()]; return b ? [Math.hypot(a[0] - b[0], a[1] - b[1]), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : null; }, before = spread();
+  if (!dragged && !before && Math.hypot(e.clientX - h[2], e.clientY - h[3]) < 8) return; // a shaky tap is still a tap
+  const dx = e.clientX - h[0], dy = e.clientY - h[1], k = (devicePixelRatio || 1) / cam.K / hands.size; h[0] = e.clientX; h[1] = e.clientY; dragged = true; cv.classList.add('held');
+  const [x, y] = sky || middle(); sky = [x - dx * k, y - dy * k];
+  const after = spread(); if (before && before[0] > 20) zoomBy(after[0] / before[0], after[1], after[2]);
+};
+const letGo = e => { const h = hands.get(e.pointerId); hands.delete(e.pointerId); if (!hands.size) cv.classList.remove('held'); if (h && e.type === 'pointerup' && !dragged) tap(e); };
+cv.onpointerup = cv.onpointercancel = letGo;
+function tap(e) {
   if (!S || !cam) return;
   const at = cv.width / cv.clientWidth, x = (e.clientX * at / cam.K + cam.x) / T - .5, y = (e.clientY * at / cam.K + cam.y) / T - .5;
   const hit = S.people.map(p => [p, posAt(p, now())]).find(([p, [a, b]]) => !HIDDEN.includes(p.act) && Math.hypot(a - x, b - .5 - y) < 1);
   if (hit) pick(hit[0].id);
-  seek = null;
+  seek = null; if (me) sky = null;
   if (me) route = (findPath([me.x, me.y], [x, y]) || []).slice(1);
-};
+}
 
 const HIDDEN = ['sleep', 'baby', 'explore'];
 let sentAt = 0, sent = '';
@@ -342,6 +375,7 @@ function walk(dt) {
   }
   const len = Math.hypot(dx, dy);
   if (len) {
+    if (!hands.size) sky = null; // once you walk, the view comes back to you
     const s = Math.min(4 * dt, route.length ? len : 9) / len, at = [Math.round(me.x), Math.round(me.y)], free = (x, y) => { const to = [Math.round(x), Math.round(y)]; return `${to}` === `${at}` || canStep(...at, ...to) && to[0] >= 0 && to[1] >= 0 && to[0] < W && to[1] < H; };
     if (free(me.x + dx * s, me.y)) me.x += dx * s;
     if (free(me.x, me.y + dy * s)) me.y += dy * s;
@@ -425,17 +459,22 @@ function frame(t) {
   if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
   if (!S) return;
   walk(dt);
+  if (!me && keys.size && cam) { const [x, y] = sky || middle(), far = 420 * dt * dpr / cam.K; let dx = 0, dy = 0; for (const k of keys) { dx += DIR[k][0]; dy += DIR[k][1]; } sky = [x + dx * far, y + dy * far]; }
   const n = now(), c = clock(S.born, n), storm = S.sky === 'storm', dark = Math.max(darkness(c.hour), storm ? .36 : S.sky === 'rain' ? .12 : 0);
   $('time').textContent = `Day ${c.day}, ${String(Math.floor(c.hour)).padStart(2, '0')}:${String(Math.floor(c.hour % 1 * 60)).padStart(2, '0')}${{ sun: c.hour < 6.5 || c.hour > 19 ? ', clear' : ', sunny', rain: ', raining', storm: ', thunderstorm', snow: ', snowing' }[S.sky]}${S.awake ? '' : '. Voices are resting'}`;
 
   // You, or whoever you picked, or for a passer-by whoever is speaking.
-  const K = Math.max(1, Math.round((vw > 760 ? me || picked ? 3 : 2 : 2) * dpr)), wide = $('win').offsetWidth, side = vw > 760 && wide ? (wide + 12) * dpr / K : 0, sheet = vw <= 760 && (wide || $('speak').offsetWidth);
+  const wide = $('win').offsetWidth, cover = vw > 760 && wide ? (wide + 12) * dpr : 0, least = Math.max((cw - cover) / (W * T), ch / (H * T)); // no farther than the edges of the map
+  const K = enlarge((zoom ?? usual()) * dpr, least), side = cover / K, sheet = vw <= 760 && (wide || $('speak').offsetWidth);
   const talker = S.people.filter(p => shows(p.say)).sort((a, b) => b.say.at - a.say.at)[0], f = person(picked);
   const at = me ? [me.x, me.y] : f ? posAt(f, n) : talker ? posAt(talker, n) : [23, 19];
   if (!look || calm.matches) look = [...at]; else { const e = Math.min(1, dt * (me ? 7 : 1.6)); look[0] += (at[0] - look[0]) * e; look[1] += (at[1] - look[1]) * e; }
   const lw = Math.ceil(cw / K), lh = Math.ceil(ch / K), hold = (size, view, p) => size <= view ? Math.round((size - view) / 2) : Math.round(Math.max(0, Math.min(size - view, p)));
   if (lo.width !== lw || lo.height !== lh) { lo.width = veil.width = lw; lo.height = veil.height = lh; }
-  cam = { K, x: hold(W * T, lw - side, look[0] * T + 8 - (lw - side) / 2), y: hold(H * T, lh, look[1] * T - lh * (sheet ? .29 : me ? .36 : .5)) };
+  if (sky) { const within = (p, size, view) => size <= view ? size / 2 : Math.max(view / 2, Math.min(size - view / 2, p)); sky = [within(sky[0], W * T, lw - side), within(sky[1], H * T, lh)]; look = [(sky[0] - 8) / T, sky[1] / T]; }
+  const high = sky ? .5 : sheet ? .29 : me ? .36 : .5; if (cam && !sky && cam.high !== high) look[1] += (high - cam.high) * lh / T; // the view glides from one to the other
+  cam = { K, side, least, high, x: hold(W * T, lw - side, look[0] * T + 8 - (lw - side) / 2), y: hold(H * T, lh, look[1] * T - lh * high) };
+  $('follow').hidden = !sky && zoom === null;
   const snow = S.sky === 'snow', evening = c.hour >= 17.5 || c.hour < 6, still = calm.matches, tick = still ? 0 : t;
 
   l.fillStyle = '#2a4164'; l.fillRect(0, 0, lw, lh);

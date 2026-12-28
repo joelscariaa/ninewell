@@ -17,12 +17,13 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<canvas id="map" tabindex="0" aria-label="Village map. Once you enter, use the arrow keys to walk and Enter to talk to the nearest villager."></canvas>
+<canvas id="map" tabindex="0" aria-label="Village map. Drag or use the arrow keys to look around, plus and minus to zoom. Once you enter, use the arrow keys to walk and Enter to talk to the nearest villager."></canvas>
 
 <header>
   <h1>Ninewell</h1>
   <p id="time">Finding the village…</p>
   <button id="sound" data-icon="sound" aria-pressed="false" aria-label="Sound" title="Sound"></button>
+  <div id="lens" role="group" aria-label="View"><button id="nearer" aria-label="Zoom in" title="Zoom in">+</button><button id="farther" aria-label="Zoom out" title="Zoom out">-</button><button id="follow" hidden title="Go back to following the village">Follow</button></div>
 </header>
 
 <nav id="dock" aria-label="Menu">

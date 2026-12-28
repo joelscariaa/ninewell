@@ -1,6 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DAY_MS, clock, posAt, blocked, isSea, arrived, findPath, W, H } from '../public/world.js';
-import { wakeWorld, step, findPair, remember, note, bond, lesson, give, climate, setSky, rouse, stage, ageOf, isBaby, siteName, costOf, publish, readBook, PASTIMES, WORKS, STAGES, FACTS, MAJOR, heed, propose, askedBy, clamp, dist } from './sim.js';
+import { wakeWorld, step, findPair, remember, note, bond, lesson, give, climate, setSky, rouse, stage, ageOf, isBaby, siteName, costOf, publish, readBook, PASTIMES, WORKS, STAGES, FACTS, MAJOR, heed, propose, askedBy, clamp, dist, openly } from './sim.js';
 import { PEOPLE, BY_ID, BY_NAME } from './people.js';
 import { budget, speak, answer, plainAnswer, knows, gossip, reflect, compose, openBook, study, recount, christen, DOING, CREATOR_LIMIT } from './minds.js';
 
@@ -259,7 +259,7 @@ export class World extends DurableObject {
         age: ageOf(p, now), love: p.love, wed: p.wed, land: p.land, stage: stage(p), mind: p.mind, waking: STAGES[stage(p)], question: p.question, calling: p.calling, lore: p.lore.map(l => l.title), creed: p.creed, feuds: p.feuds, plan: p.later && [p.plan.do, p.later, p.evening], grasp: p.grasp,
         x: p.x, y: p.y, path: p.path, t0: p.t0, act: p.act?.do, boat: p.act?.boat, thirst: p.thirst, energy: p.energy, health: p.health, skill: p.skill, study: p.study, inv: p.inv, talking: p.talk > now, crop: p.crop, food: p.food,
         hunger: p.hunger, belief: p.belief, goal: p.goal, thought: p.thought, known: p.known, say: p.say,
-        faces: p.faces, mem: p.mem.slice(-5),
+        faces: p.faces, mem: p.mem.slice(-5).map(openly),
       })),
     };
   }
