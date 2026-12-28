@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/ground" android:clipToOutline="true">
   <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:text="Finding the village…" android:textColor="#F9E6C0" android:textSize="15sp"/>
-  <ImageView android:id="@+id/view" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="The village of Ninewell, live. Opens it full screen."/>
+  <ImageView android:id="@+id/view" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:contentDescription="The village of Ninewell. Opens it full screen."/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical" android:background="#D92B1B2B">
+    <TextView android:id="@+id/words" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingHorizontal="14dp" android:paddingTop="6dp" android:maxLines="2" android:ellipsize="end" android:textColor="#FFF8E0" android:textSize="13sp"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:paddingHorizontal="6dp">
+      <TextView android:id="@+id/back" style="@style/Key" android:text="◀" android:contentDescription="Watch the villager before"/>
+      <TextView android:id="@+id/watch" style="@style/Key" android:layout_weight="2" android:text="Watch" android:contentDescription="Show the village moving for half a minute"/>
+      <TextView android:id="@+id/talk" style="@style/Key" android:layout_weight="2" android:text="Talk" android:contentDescription="Open the village beside this villager"/>
+      <TextView android:id="@+id/next" style="@style/Key" android:text="▶" android:contentDescription="Watch the next villager"/>
+    </LinearLayout>
+  </LinearLayout>
 </FrameLayout>

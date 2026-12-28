@@ -1,8 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DAY_MS, clock, posAt, blocked, isSea, arrived, findPath, W, H } from '../public/world.js';
-import { wakeWorld, step, findPair, remember, note, bond, lesson, give, climate, setSky, rouse, stage, ageOf, isBaby, siteName, costOf, publish, readBook, PASTIMES, WORKS, STAGES, clamp, dist } from './sim.js';
-import { BY_ID, BY_NAME } from './people.js';
-import { budget, speak, answer, plainAnswer, knows, gossip, reflect, compose, openBook, study, CREATOR_LIMIT } from './minds.js';
+import { wakeWorld, step, findPair, remember, note, bond, lesson, give, climate, setSky, rouse, stage, ageOf, isBaby, siteName, costOf, publish, readBook, PASTIMES, WORKS, STAGES, FACTS, MAJOR, heed, propose, askedBy, clamp, dist } from './sim.js';
+import { PEOPLE, BY_ID, BY_NAME } from './people.js';
+import { budget, speak, answer, plainAnswer, knows, gossip, reflect, compose, openBook, study, recount, christen, DOING, CREATOR_LIMIT } from './minds.js';
 
 const TICK = 5000;
 const SKY_REST = 30000; // shared by all visitors, so the sky cannot be made to flicker
@@ -17,6 +17,9 @@ export class World extends DurableObject {
       this.s = wakeWorld(await ctx.storage.get('ninewell'), Date.now());
       const kept = await ctx.storage.get('culture'); // works and conversations outlast the short log, and belong to this village only
       this.culture = kept?.born === this.s.born ? kept : { born: this.s.born, next: 1, works: [], talks: [] };
+      const pages = await ctx.storage.get('chronicle'), post = await ctx.storage.get('letters');
+      this.pages = pages?.born === this.s.born ? pages : this.oldDays();
+      this.post = post?.born === this.s.born ? post : { born: this.s.born, next: 1, letters: [] };
       await this.save(); // a reset must not be undone by a restart
       for (const p of Object.values(this.s.people)) p.talk = 0; // a restart ends any conversation
       this.s.ai.restUntil = 0;
@@ -34,6 +37,36 @@ export class World extends DurableObject {
     return this.ctx.storage.put('culture', this.culture);
   }
 
+  // A village older than its books starts them with what it still knows about its own past.
+  oldDays() {
+    const s = this.s, name = id => BY_ID[id]?.name || id, all = Object.values(s.people), today = clock(s.born, s.last).day, was = ['invention', 'birth', 'wedding'];
+    const firsts = [...new Map(this.culture.works.toReversed().map(w => [w.kind, w])).values()], raised = Object.keys(WORKS).filter(k => s.sites[k].level && !s.log.some(e => e.kind === 'built' && e.text.includes(siteName(k)))).map(siteName);
+    const facts = [
+      { day: 1, kind: 'turn', text: 'After the great flood, nine people began again between the forest and the sea.' },
+      ...s.inventions.map(i => ({ day: i.day, kind: 'invention', text: `${name(i.by)} made the village's first ${i.name}.` })),
+      ...all.filter(p => p.bornAt).map(p => ({ day: clock(s.born, p.bornAt).day, kind: 'birth', text: `${name(p.id)} joined the family of ${BY_ID[p.id].parents.map(name).join(' and ')}.` })),
+      ...all.filter(p => p.wed && p.id < p.wed).map(p => ({ day: p.since, kind: 'wedding', text: `${name(p.id)} and ${name(p.wed)} were married under the great oak.` })),
+      ...firsts.map(w => ({ day: w.day, kind: 'turn', text: w.kind === 'read' ? `${name(w.by)} read about ${w.title}, the oldest reading anyone remembers.` : `${name(w.by)} made "${w.title}", the oldest ${w.kind} the village still has.` })),
+      ...(raised.length ? [{ day: today, kind: 'built', text: `By the day this book was begun, the village had raised together: ${raised.join(', ')}.` }] : []),
+      ...s.log.filter(e => FACTS.includes(e.kind) && !was.includes(e.kind)),
+    ].sort((a, b) => a.day - b.day);
+    const pages = { born: s.born, days: [], told: 0, history: [] };
+    s.fresh = []; for (const f of facts) this.enter(pages, f);
+    return pages;
+  }
+  enter(pages, { day, kind, text }) {
+    if (MAJOR.includes(kind)) { pages.history.push({ day, kind, text }); pages.history = pages.history.slice(-4000); }
+    let d = pages.days.find(d => d.day === day);
+    if (!d) { pages.days.push(d = { day, facts: [] }); pages.days = pages.days.slice(-400); } // shortcut: one stored value, so the oldest days fall away after 400; give each its own row to keep more
+    if (d.facts.length < 25 && !d.facts.includes(text)) d.facts.push(text);
+    return d;
+  }
+  async record() {
+    if (!this.s.fresh.length) return;
+    for (const f of this.s.fresh.splice(0)) this.enter(this.pages, f);
+    await this.ctx.storage.put('chronicle', this.pages);
+  }
+
   async wake() {
     if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now() + 100);
   }
@@ -46,6 +79,7 @@ export class World extends DurableObject {
       this.lead(now);
       const c = step(this.s, now);
       this.sendLog(seen);
+      await this.record();
       this.send(this.view());
       if (!this.busy && budget(this.s, now).village) this.ctx.waitUntil(this.mindWork(now, c));
       this.ticks = (this.ticks || 0) + 1;
@@ -56,10 +90,12 @@ export class World extends DurableObject {
   async mindWork(now, c) {
     this.busy = true;
     try {
-      const sleeper = c.hour >= 21 && Object.values(this.s.people).find(p => !isBaby(p, now) && p.reflected < c.day - (Object.keys(this.s.people).length > 12)); // a full village dreams every other night
+      const sleeper = c.hour >= 21 && Object.values(this.s.people).find(p => !isBaby(p, now) && p.reflected < c.day - (Object.keys(this.s.people).length > 12 && !p.asked)); // a full village dreams every other night, or at once when somebody waits for an answer
       if (sleeper) return await this.dream(sleeper, now, c);
-      const maker = now > (this.nextMake || 0) && Object.values(this.s.people).find(p => (p.muse || p.book) && !this.listening.has(p.id));
-      if (maker) { this.nextMake = now + 90000; return await (maker.muse ? this.make(maker, now, c) : this.read(maker, now, c)); }
+      const finder = Object.values(this.s.people).find(p => p.found && !this.listening.has(p.id));
+      if (finder) return await this.name(finder, now, c);
+      const maker = now > (this.nextMake || 0) && Object.values(this.s.people).find(p => (p.muse || p.book || p.page) && !this.listening.has(p.id));
+      if (maker) { this.nextMake = now + 90000; return await (maker.muse ? this.make(maker, now, c) : maker.book ? this.read(maker, now, c) : this.write(maker, now, c)); }
       if (now < (this.nextTalk || 0)) return;
       const pair = findPair(this.s, now);
       if (pair) await this.converse(...pair, c);
@@ -73,12 +109,66 @@ export class World extends DurableObject {
     p.reflected = c.day;
     p.thought = r.thought; p.goal = r.goal; p.plan = r.plan; p.wish = r.wish; p.question = r.question || p.question;
     p.calling = r.calling || p.calling; p.evening = r.evening; p.wonder = r.wonder || p.wonder;
+    p.later = r.later; p.creed = r.creed || p.creed; p.asked = p.hope = null;
+    if (this.s.people[p.id] !== p) return;
+    const before = this.s.log.at(-1);
+    if (r.heart) heed(this.s, p, r.heart.do, r.heart.who, now);
+    if (r.vote !== null && this.s.matter) this.s.matter.votes[p.id] = r.vote;
+    if (r.propose) propose(this.s, p, r.propose.kind, r.propose.words, now);
+    this.sendLog(before);
+    if (r.letter) await this.leave(p, r.letter, c);
     p.belief = clamp(p.belief + r.belief, 0, 100);
     remember(p, c.day, r.lasting, 3);
     if (r.thought) this.log('thought', r.thought, p.id);
     const seen = this.s.log.at(-1);
     rouse(this.s, p, 1.5, now);
     this.sendLog(seen);
+    await this.save();
+  }
+
+  // Words left under the oak. Only the Creator reads them.
+  async leave(p, text, c) {
+    p.wrote = c.day;
+    this.post.letters.push({ id: this.post.next++, by: p.id, name: BY_ID[p.id].name, day: c.day, at: Date.now(), text });
+    this.post.letters = this.post.letters.slice(-200);
+    remember(p, c.day, `I left a letter for the Creator under the oak: "${text}"`, 3);
+    this.log('letter', `${BY_ID[p.id].name} left a letter under the great oak.`, p.id);
+    await this.ctx.storage.put('letters', this.post);
+    this.showLetters();
+  }
+  showLetters(only) {
+    for (const w of only ? [only] : this.ctx.getWebSockets()) if (w.deserializeAttachment()?.creator) this.send({ t: 'letters', letters: this.post.letters.slice(-60).reverse() }, w);
+  }
+  async dreamOf(ws, m) {
+    const l = this.post.letters.find(l => l.id === m.id), text = String(m.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140), p = l && this.s.people[l.by];
+    if (!text || !l || l.reply) return;
+    if (!p) return this.send({ t: 'silent', why: `${l.name} is no longer living.` }, ws);
+    l.reply = text; p.dreams = [...p.dreams, text].slice(-3);
+    await this.ctx.storage.put('letters', this.post); await this.save();
+    this.send({ t: 'silent', why: `${l.name} will dream of it tonight.` }, ws); this.showLetters();
+  }
+  async name(p, now, c) {
+    const place = this.s.found.find(f => f.key === p.found && !f.name), r = place && await christen(this.env, this.s, now, c, p, place);
+    if (!place || r || (p.lost = (p.lost || 0) + 1) > 2) p.found = null;
+    if (!r) return;
+    Object.assign(place, r); p.lost = 0;
+    p.news = { from: null, hops: 0, text: `I named the place I found ${r.name}. ${r.tale}`.slice(0, 260) };
+    remember(p, c.day, `I named the place I found ${r.name}.`, 5);
+    this.log('found', `${BY_ID[p.id].name} named it ${r.name}: "${r.tale}"`, p.id);
+    await this.save();
+  }
+  async write(p, now, c) {
+    await this.record();
+    const days = this.pages.days, facts = days.filter(d => d.day > this.pages.told).flatMap(d => d.facts.map(text => ({ day: d.day, text }))).slice(-14);
+    if (!facts.length) { p.page = 0; return; }
+    const r = await recount(this.env, this.s, now, c, p, facts, days.findLast(d => d.title));
+    if (!r) { p.page--; return; }
+    p.page = 0; this.pages.told = c.day;
+    let d = days.find(d => d.day === c.day); if (!d) days.push(d = { day: c.day, facts: [] });
+    Object.assign(d, r, { by: p.id });
+    await this.ctx.storage.put('chronicle', this.pages);
+    remember(p, c.day, `I wrote a page of the chronicle, "${r.title}".`, 3);
+    this.log('art', `${BY_ID[p.id].name} wrote a page of the village chronicle: "${r.title}".`, p.id);
     await this.save();
   }
 
@@ -91,12 +181,12 @@ export class World extends DurableObject {
   }
   async make(p, now, c) {
     const works = this.culture.works.filter(w => w.kind !== 'read');
-    const w = await compose(this.env, this.s, now, c, p, works.filter(w => w.by === p.id).slice(-5), works.filter(w => w.by !== p.id).slice(-3));
+    const w = await compose(this.env, this.s, now, c, p, works.filter(w => w.by === p.id).slice(-12), works.filter(w => w.by !== p.id).slice(-3));
     if (w) await this.shelve(p, w, at => publish(this.s, p, w, at)); else p.muse--; // after three failures the moment has passed
   }
   async read(p, now, c) {
     let book;
-    try { book = await openBook(p.wonder || p.calling || 'village life', p.lore.map(l => l.title)); } catch (e) { console.error('no book:', e.message); }
+    try { book = await openBook(p.wonder || p.calling || 'village life', p.lore.map(l => l.title), this.s.inventions.some(i => ['steam engine', 'dynamo'].includes(i.key))); } catch (e) { console.error('no book:', e.message); }
     const r = book && await study(this.env, this.s, now, c, p, book);
     if (r) await this.shelve(p, { kind: 'read', title: book.title, text: r.learned, thought: r.thought, url: book.url }, at => readBook(this.s, p, book.title, r, at));
     else if (!--p.book || !book) { p.book = 0; p.wonder = ''; }
@@ -163,10 +253,10 @@ export class World extends DurableObject {
   view() {
     const now = Date.now(), s = this.s;
     return {
-      t: 'state', now, born: s.born, players: this.players(), homes: s.homes, sites: s.sites, project: s.project && { key: s.project, name: siteName(s.project), done: Math.min(1, s.sites[s.project].work / costOf(s, s.project)) }, works: Object.fromEntries(Object.entries(WORKS).map(([k, w]) => [k, w.name])), sky: climate(s, now).sky, inventions: s.inventions, awake: budget(s, now).village,
+      t: 'state', now, born: s.born, players: this.players(), homes: s.homes, sites: s.sites, project: s.project && { key: s.project, name: siteName(s.project), done: Math.min(1, s.sites[s.project].work / costOf(s, s.project)) }, works: Object.fromEntries(Object.entries(WORKS).map(([k, w]) => [k, w.name])), sky: climate(s, now).sky, inventions: s.inventions, elder: s.elder, customs: s.customs, matter: s.matter && { by: s.matter.by, what: askedBy(s.matter), yes: Object.values(s.matter.votes).filter(Boolean).length, no: Object.values(s.matter.votes).filter(v => !v).length }, graves: s.graves.map(({ def, ...g }) => g), found: s.found, awake: budget(s, now).village,
       people: Object.values(s.people).map(p => ({
-        id: p.id, name: BY_ID[p.id].name, color: BY_ID[p.id].color, look: BY_ID[p.id].look, home: p.home, plot: BY_ID[p.id].plot, parents: BY_ID[p.id].parents,
-        age: ageOf(p, now), love: p.love, wed: p.wed, land: p.land, stage: stage(p), mind: p.mind, waking: STAGES[stage(p)], question: p.question, calling: p.calling, lore: p.lore.map(l => l.title), grasp: p.grasp,
+        id: p.id, name: BY_ID[p.id].name, color: BY_ID[p.id].color, look: BY_ID[p.id].look, home: p.home, plot: BY_ID[p.id].plot ?? PEOPLE.indexOf(BY_ID[p.id]), parents: BY_ID[p.id].parents,
+        age: ageOf(p, now), love: p.love, wed: p.wed, land: p.land, stage: stage(p), mind: p.mind, waking: STAGES[stage(p)], question: p.question, calling: p.calling, lore: p.lore.map(l => l.title), creed: p.creed, feuds: p.feuds, plan: p.later && [p.plan.do, p.later, p.evening], grasp: p.grasp,
         x: p.x, y: p.y, path: p.path, t0: p.t0, act: p.act?.do, boat: p.act?.boat, thirst: p.thirst, energy: p.energy, health: p.health, skill: p.skill, study: p.study, inv: p.inv, talking: p.talk > now, crop: p.crop, food: p.food,
         hunger: p.hunger, belief: p.belief, goal: p.goal, thought: p.thought, known: p.known, say: p.say,
         faces: p.faces, mem: p.mem.slice(-5),
@@ -180,16 +270,16 @@ export class World extends DurableObject {
     const work = last(w => w.kind !== 'read'), read = last(w => w.kind === 'read'), news = s.log.findLast(e => !['talk', 'visitor', 'thought'].includes(e.kind));
     return {
       day: c.day, hour: Math.floor(c.hour), minute: Math.floor(c.hour % 1 * 60), night: c.night, sky: c.sky, born: s.born, dayMs: DAY_MS, people: Object.keys(s.people).length,
-      doing: Object.values(s.people).filter(p => !isBaby(p, now)).map(p => ({ name: name(p.id), act: p.talk > now ? 'talk' : p.act?.do || 'idle', color: BY_ID[p.id].color })),
+      doing: Object.values(s.people).filter(p => !isBaby(p, now)).map(p => ({ name: name(p.id), act: p.talk > now ? 'talk' : p.act?.do || 'idle', doing: p.talk > now ? 'talking' : DOING[p.act?.do]?.replace('my ', 'their ').replace('our ', 'their ') || 'looking around', color: BY_ID[p.id].color })),
       building: s.project ? { name: siteName(s.project), done: Math.min(1, s.sites[s.project].work / costOf(s, s.project)) } : null,
-      news: news && { text: news.text, at: news.at }, talk: talk && { at: talk.at, lines: talk.lines.slice(-2).map(([id, say]) => ({ who: name(id), say })) },
+      alerts: s.alerts, news: news && { text: news.text, at: news.at }, talk: talk && { at: talk.at, lines: talk.lines.slice(-2).map(([id, say]) => ({ who: name(id), say })) },
       work: work && { by: name(work.by), kind: work.kind, title: work.title, text: work.text, at: work.at }, read: read && { by: name(read.by), title: read.title, text: read.text, at: read.at },
     };
   }
 
   async fetch(req) {
     const path = new URL(req.url).pathname, json = v => Response.json(v, { headers: { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
-    if (path !== '/ws') { await this.wake(); return json(path === '/now' ? this.now() : { works: this.culture.works.slice(-80).reverse(), talks: this.culture.talks.slice(-40).reverse() }); }
+    if (path !== '/ws') { await this.wake(); return json(path === '/chronicle' ? { days: this.pages.days.toReversed(), history: this.pages.history } : path === '/now' ? this.now() : { works: this.culture.works.slice(-80).reverse(), talks: this.culture.talks.slice(-40).reverse() }); }
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Expected a WebSocket', { status: 426 });
     await this.wake();
     const [client, server] = Object.values(new WebSocketPair());
@@ -213,6 +303,7 @@ export class World extends DurableObject {
       const p = { id: crypto.randomUUID(), name, x: 24, y: 20, creator };
       ws.serializeAttachment(p);
       this.send({ t: 'welcome', id: p.id, name, creator }, ws);
+      this.showLetters(ws);
       return this.send(this.view());
     }
     if (!me.name) return ws.close(1008, 'Enter first');
@@ -223,15 +314,16 @@ export class World extends DurableObject {
       this.send({ t: 'moved', id: me.id, x, y });
       if (this.lead(Date.now())) this.send(this.view());
     } else if (m?.t === 'say') await this.hear(ws, me, m);
-    else if (['give', 'reveal'].includes(m?.t) && !me.creator) this.send({ t: 'silent', why: 'Only the Creator can do that.' }, ws);
+    else if (['give', 'reveal', 'dream'].includes(m?.t) && !me.creator) this.send({ t: 'silent', why: 'Only the Creator can do that.' }, ws);
     else if (m?.t === 'give') await this.give(ws, me, m);
     else if (m?.t === 'sky') await this.weather(ws, m);
+    else if (m?.t === 'dream') await this.dreamOf(ws, m);
     else if (m?.t === 'reveal') await this.reveal(ws, me);
   }
 
   near(me, range) {
     const now = Date.now();
-    return Object.values(this.s.people).filter(p => !isBaby(p, now) && dist(posAt(p, now), [me.x, me.y]) <= range);
+    return Object.values(this.s.people).filter(p => !isBaby(p, now) && (p.act?.do !== 'explore' || !arrived(p, now)) && dist(posAt(p, now), [me.x, me.y]) <= range);
   }
 
   async hear(ws, me, m) {
@@ -375,7 +467,7 @@ export class World extends DurableObject {
 
 export default {
   fetch(req, env) {
-    if (['/ws', '/now', '/shelf'].includes(new URL(req.url).pathname)) return env.WORLD.getByName('village').fetch(req);
+    if (['/ws', '/now', '/shelf', '/chronicle'].includes(new URL(req.url).pathname)) return env.WORLD.getByName('village').fetch(req);
     return new Response('Not found', { status: 404 });
   },
   scheduled(_event, env) { return env.WORLD.getByName('village').wake(); },

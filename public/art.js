@@ -149,6 +149,7 @@ export const hen = make(12, 11, g => { box(g, '#f3ead0', 2, 4, 7, 5); box(g, '#f
 export const sheep = make(20, 16, g => { leaves(g, [[7, 7, 5], [11, 7, 5]], RAMP.wall, 3); box(g, '#5d3a36', 15, 5, 4, 5); box(g, '#3a2431', 17, 6); for (const x of [5, 8, 11, 14]) box(g, '#3a2431', x, 12, 2, 3); });
 export const ROCKS = [rock(20, 16, 1), rock(14, 11, 5), rock(26, 20, 9)];
 export const logs = make(26, 16, g => { for (const [x, y] of [[2, 8], [9, 8], [16, 8], [5, 2], [12, 2]]) { leaves(g, [[x + 3, y + 3, 3]], RAMP.wood, x); box(g, RAMP.wood[4], x + 2, y + 2, 3, 3); box(g, RAMP.wood[2], x + 3, y + 3); } });
+export const grave = make(12, 14, g => { box(g, RAMP.stone[1], 2, 11, 9, 2); box(g, RAMP.stone[2], 3, 3, 7, 9); box(g, RAMP.stone[3], 3, 3, 4, 9); box(g, RAMP.stone[4], 4, 2, 5, 1); box(g, RAMP.stone[1], 6, 5, 1, 5); box(g, RAMP.stone[1], 5, 6, 3, 1); box(g, RAMP.leaf[2], 2, 11, 2, 2); });
 export const stakes = (w, h) => once(`stakes${w}${h}`, () => make(w, h, g => { for (const [x, y] of [[1, 5], [w - 4, 5], [1, h - 9], [w - 4, h - 9]]) { box(g, RAMP.wood[3], x, y, 2, 7); box(g, RAMP.tile[3], x + 2, y, 3 - (x > 9) * 2, 2); } for (let x = 5; x < w - 5; x += 4) { box(g, RAMP.wall[2], x, 7, 2, 1); box(g, RAMP.wall[2], x, h - 7, 2, 1); } }));
 export const flames = f => once(`flames${f}`, () => make(18, 24, g => { for (const [x, y, x2] of [[2, 20, 15], [15, 20, 2]]) { line(g, RAMP.wood[2], x, y, x2, y - 3); line(g, RAMP.wood[1], x, y + 1, x2, y - 2); } for (let y = 0; y < 15; y++) { const h = y / 14, w = Math.sin(h * 2.6) * 5; for (let x = -Math.ceil(w); x <= w; x++) { const n = Math.abs(x) / 5 + (1 - h) * .7 + (r01(x + f * 9, y) - .5) * .4; if (n < 1) box(g, n < .35 ? '#fff2b8' : n < .6 ? '#f9df7c' : n < .8 ? '#eb8f35' : '#c94a35', 9 + x + Math.round(Math.sin(f * 2 + y / 3)), 4 + y); } } }, false));
 export const embers = make(18, 10, g => { for (const [x, y] of [[2, 4], [5, 6], [9, 7], [13, 6], [15, 4]]) box(g, RAMP.stone[2], x - 1, y, 3, 2); line(g, RAMP.wood[1], 4, 3, 13, 5); line(g, RAMP.wood[2], 13, 3, 4, 5); });
@@ -168,7 +169,7 @@ export const field = (land, crop) => { const till = Math.min(12, land), c = Math
 // Big heads, heavy brows, small sturdy bodies. They face right; the game mirrors them.
 export function figure(p, step = 0, child = false) {
   const L = p.look;
-  return once(`p${p.id}${p.color}${step}${child}`, () => make(26, 32, g => {
+  return once(`p${p.id}${p.color}${L.hair}${step}${child}`, () => make(26, 32, g => {
     const S = L.skin, sh = dark(S, .22), H1 = L.hair, H0 = dark(H1, .35), H2 = light(H1, .28), C = p.color, C0 = dark(C), C2 = light(C, .22), trim = L.trim;
     const y = child ? 9 : 4, by = y + 13, bh = child ? 4 : 7, fy = by + bh, a = step === 1 ? 1 : 0, b = step === 2 ? 1 : 0;
     const long = L.dress || L.hat === 'braids';
@@ -257,6 +258,10 @@ const ICONS = {
   shelter: ['    r    ', '  rrrrr  ', ' rrrrrrr ', 'rrrrrrrrr', ' phhpddp ', ' phhpddp '], reveal: ['    y    ', ' y  y  y ', '  yhhhy  ', 'yyhkkhyyy', '  yhhhy  ', ' y  y  y ', '    y    '],
   sun: ['    y    ', ' y  y  y ', '  yyhyy  ', 'yyyhhyyyy', '  yyyyy  ', ' y  y  y ', '    y    '], rain: ['   ggg   ', ' ggchggg ', 'ggggggggg', ' w  w  w ', 'w  w  w  '],
   storm: ['  ggggg  ', ' ggggggg ', 'ggggggggg', '   yy    ', '  yyyy   ', '    y    ', '   y     '], snow: ['    c    ', ' c  c  c ', '  c c c  ', 'ccccccccc', '  c c c  ', ' c  c  c ', '    c    '],
+  talk: ['ppppppppp', 'ppppppppp', 'ppkpkpkpp', 'ppppppppp', 'ppppppppp', '  pp     ', '  p      '], folk: ['  bbb    ', '  bhb yy ', '  bbb yyy', ' rrrrr y ', 'rrrrrwww ', 'rrrrrwwww', 'rrrrrwwww'],
+  gossip: ['yyyyyy   ', 'ykykyy   ', 'yyyyyy   ', ' y pppppp', '   ppkpkp', '   pppppp', '      p  '], works: ['      pp ', '     ppp ', '    pppc ', '   pppc  ', '   ppc   ', '  kc     ', ' k       '],
+  days: ['rrrr rrrr', 'rpppkpppr', 'rpggkggpr', 'rpppkpppr', 'rpggkggpr', 'rpppkpppr', 'rrrrkrrrr'], made: ['    r    ', '   rrr   ', '  rrrrr  ', ' rrrrrrr ', '  ppppp  ', '  phdpp  ', '  ppdpp  '],
+  post: ['ppppppppp', 'pkpppppkp', 'ppkpppkpp', 'pppkrkppp', 'pppprpppp', 'ppppppppp'], sound: ['   p     ', '  pp  y  ', 'pppp   y ', 'pppp y y ', 'pppp   y ', '  pp  y  ', '   p     '], mute: ['   p     ', '  pp     ', 'pppp r r ', 'pppp  r  ', 'pppp r r ', '  pp     ', '   p     '],
 };
 const INKS = { b: '#cf8733', h: '#fff2b8', d: '#81402f', w: '#437391', r: '#b4513c', p: '#ddd0b4', y: '#ebb545', k: INK, g: '#5d6072', c: '#7fa8bd' };
 export const icon = name => make(11, ICONS[name].length + 2, g => ICONS[name].forEach((row, y) => [...row].forEach((c, x) => c !== ' ' && box(g, INKS[c], x + 1, y + 1))));

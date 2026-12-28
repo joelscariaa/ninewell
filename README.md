@@ -17,9 +17,19 @@ An old European village of nine AI minds that runs day and night on Cloudflare's
 - `/shelf` returns works and conversations, `/now` a short public summary for a home screen widget.
 - Phones can install the site from the browser menu (`manifest.webmanifest`). `npm run dev:offline -- --var BOOKS:1` starts with a library and a few works under way.
 
+## Free will
+
+- Bodies (hunger, thirst, sleep, illness) run on rules. Everything else is decided by each villager's own mind at night: mornings, afternoons, evenings, love, marriage, children, quarrels, votes, journeys and letters. Dice only fill the gaps in a day, and never start a romance, a quarrel or a journey.
+- What needs two people (`heed` in `src/sim.js`) waits until both have chosen it. Hard limits stay: adults only, no relatives, nobody courts someone they watched grow up.
+- `BEYOND` lists what truly lies past the forest and the sea. Each trip goes a little further; whoever finds a place names it.
+- Anyone may put a feast, an elder or a custom to the vote. Death comes only from old age, never before seventy.
+- `/chronicle` returns the history book (major events since day one) and the day-by-day chronicle. Letters are sent only to the Creator, and an answer reaches the writer as a dream.
+- `public/sound.js` makes every sound in code.
+- `npm run dev:offline -- --var LATE:1` opens a village at nightfall with a past behind it.
+
 ## Android app
 
-`Ninewell.apk` puts a live window of the village on an Android home screen (Android 8 or later); a tap opens the village full screen. `bash android/build.sh` builds it with Android Studio's own tools. The window shows the live site with everything but the map hidden, so renaming `#map`, `#people` or `#time` in the page breaks it. Raise `versionCode` for each new version and keep `android/ninewell.keystore`: a phone refuses an update signed with another key.
+`Ninewell.apk` puts a window of the village on an Android home screen (Android 8 or later). It sleeps, asks `/now` for news once a minute while the screen is on, and opens the real page for a few seconds only when something happened (at most every three minutes) or on a tap. Arrows choose a villager, Watch shows half a minute of movement, Talk opens the village beside them. The same check raises phone alerts for letters, births, weddings and discoveries (`ALERTS` in `src/sim.js`); a tap opens the letters or the history book. Alerts need the window on the home screen, and wait until the screen is next on. `bash android/build.sh` builds it with Android Studio's own tools. The window shows the live site with everything but the map hidden, so renaming `#map`, `#people` or `#time` in the page breaks it. Raise `versionCode` for each new version and keep `android/ninewell.keystore`: a phone refuses an update signed with another key.
 
 ## Future scope: a world of villages
 

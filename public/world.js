@@ -15,7 +15,7 @@ export const PLOTS = [[8, 12], [13, 12], [27, 12], [32, 12], [37, 12], [8, 23], 
 export const OAK = { x: 18, y: 17, w: 2, h: 1 };
 export const WELL = { x: 25, y: 17, w: 1, h: 1 };
 export const FIRE = [22, 17];
-export const PLACES = { wood: [7, 21], flax: [24, 6], clay: [44, 13], stone: [25, 32], fish: [48, 20] };
+export const PLACES = { wood: [7, 21], flax: [24, 6], clay: [44, 13], stone: [25, 32], fish: [48, 20], graves: [13, 32], explore: [6, 20] }; // explore: where the lane runs into the trees
 
 const inside = (r, x, y, pad = 0) => x >= r.x - pad && x < r.x + r.w + pad && y >= r.y - pad && y < r.y + r.h + pad;
 export const hash = (x, y) => { let n = Math.imul(x + 7, 374761393) ^ Math.imul(y + 3, 668265263); n = Math.imul(n ^ (n >>> 13), 1274126177); return (n ^ (n >>> 16)) >>> 0; };
@@ -42,7 +42,7 @@ const solid = new Set(treeAt);
 for (const r of [...Object.values(SITES), OAK, WELL])
   for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) solid.add(y * W + x);
 
-// Nobody can enter the forest. The sea is open to anyone in a boat, and boats leave from the pier.
+// The forest is off the map: villagers who choose to enter it walk out of sight at the end of the lane. The sea is open to anyone in a boat, and boats leave from the pier.
 export const blocked = (x, y) => x < 0 || y < 0 || x >= W || y >= H || isSea(x, y) || isForest(x, y) || solid.has(y * W + x);
 export const canStep = (ax, ay, bx, by) => {
   const a = isSea(ax, ay), b = isSea(bx, by);

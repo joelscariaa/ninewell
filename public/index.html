@@ -22,43 +22,44 @@
 <header>
   <h1>Ninewell</h1>
   <p id="time">Finding the village…</p>
+  <button id="sound" data-icon="sound" aria-pressed="false" aria-label="Sound" title="Sound"></button>
 </header>
 
-<button id="open-folk" class="opener" aria-controls="folk" hidden>Villagers</button>
-<div id="folk">
-  <button id="shut-folk" class="shut" aria-controls="folk">Hide</button>
-  <nav aria-label="Villagers" id="people"></nav>
-</div>
+<nav id="dock" aria-label="Menu">
+  <button id="key-low" data-icon="talk" aria-pressed="true"><span>Enter</span></button>
+  <button data-open="folk" data-icon="folk" aria-pressed="false"><span>People</span></button>
+  <button data-open="gossip" data-icon="gossip" aria-pressed="false"><span>Gossip</span></button>
+  <button data-open="works" data-icon="works" aria-pressed="false"><span>Works</span></button>
+  <button data-open="days" data-icon="days" aria-pressed="false"><span>History</span></button>
+  <button data-open="made" data-icon="made" aria-pressed="false"><span>Village</span></button>
+  <button data-open="post" data-icon="post" aria-pressed="false" hidden><span>Letters</span></button>
+</nav>
 
-<aside id="side">
-  <div class="tabs">
-    <button id="tab-talk" aria-pressed="true">Talk</button>
-    <button id="tab-news" aria-pressed="false">News</button>
-    <button id="tab-works" aria-pressed="false">Works</button>
-    <button id="tab-made" aria-pressed="false">Village</button>
-    <button id="fold" aria-expanded="true" aria-controls="talk news works made">Hide</button>
+<section id="win" aria-labelledby="win-title" hidden>
+  <div class="bar"><button id="back" hidden>Back</button><h2 id="win-title"></h2><button id="shut-win" class="close" aria-label="Close"></button></div>
+  <div id="folk" hidden><nav aria-label="Villagers" id="people"></nav></div>
+  <div id="gossip" hidden>
+    <div class="pick"><button id="tab-talk" aria-pressed="true">Conversations</button><button id="tab-news" aria-pressed="false">All news</button></div>
+    <div id="talk" aria-label="Conversations"></div>
+    <div id="news" role="log" aria-label="Everything that happens" hidden></div>
   </div>
-  <div id="talk" aria-label="Conversations"></div>
-  <div id="news" role="log" aria-label="Everything that happens" hidden></div>
   <div id="works" hidden></div>
+  <div id="days" hidden></div>
   <div id="made" hidden></div>
-</aside>
-
-<section id="card" hidden aria-live="polite"></section>
+  <div id="post" hidden></div>
+  <div id="card" hidden></div>
+</section>
 
 <footer>
-  <button id="open-speak" class="opener" aria-controls="speak" hidden>Talk</button>
+  <div id="notice" role="status" hidden><p></p><button class="close" aria-label="Close message"></button></div>
   <form id="enter">
-    <label for="name">Your name</label>
-    <input id="name" maxlength="60" autocomplete="nickname" required>
-    <button class="main">Enter</button>
+    <div class="bar"><h2>Enter the village</h2><button type="button" class="close shut-low" aria-label="Close"></button></div>
+    <div class="row"><label for="name">Your name</label><input id="name" maxlength="60" autocomplete="nickname" required><button class="main">Enter</button></div>
   </form>
   <form id="speak" hidden>
-    <div id="said" hidden aria-live="polite"><canvas></canvas><div><b></b><p></p></div></div>
-    <label for="words" id="to">Walk up to someone to talk</label>
-    <button type="button" id="shut-speak" class="shut" aria-controls="speak">Hide</button>
-    <input id="words" maxlength="300" autocomplete="off" disabled>
-    <button id="send" class="main" disabled>Say</button>
+    <div class="bar"><label for="words" id="to">Walk up to someone to talk</label><button type="button" class="close shut-low" aria-label="Close"></button></div>
+    <div id="said" hidden aria-live="polite"><canvas></canvas><div><b></b><p></p></div><button type="button" class="close" aria-label="Close their answer"></button></div>
+    <div class="row"><input id="words" maxlength="300" autocomplete="off" disabled><button id="send" class="main" disabled>Say</button></div>
     <div id="divine">
       <div id="gifts" class="powers" role="group" aria-label="Your powers" hidden>
         <button type="button" data-give="food" data-icon="food" disabled title="Four meals, and they eat at once if hungry"><span>Food</span></button>
@@ -74,7 +75,6 @@
       </div>
     </div>
   </form>
-  <p id="notice" role="status"></p>
 </footer>
 <script type="module" src="game.js"></script>
 </body>

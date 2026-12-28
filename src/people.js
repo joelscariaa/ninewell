@@ -31,6 +31,7 @@ export const PEOPLE = [
 export const BY_ID = Object.fromEntries(PEOPLE.map(p => [p.id, p]));
 export const BY_NAME = Object.fromEntries(PEOPLE.map(p => [p.name.toLowerCase(), p.id]));
 // Children are born with names from here, and join the two lists above when a saved village loads.
-export const NAMES = ['Greta', 'Otto', 'Liesel', 'Emil', 'Marta', 'Anselm', 'Beatrix', 'Luka', 'Ingrid', 'Felix', 'Odette', 'Rufus', 'Hilde', 'Jonas', 'Sofia', 'Klaus'];
+export const NAMES = ['Greta', 'Otto', 'Liesel', 'Emil', 'Marta', 'Anselm', 'Beatrix', 'Luka', 'Ingrid', 'Felix', 'Odette', 'Rufus', 'Hilde', 'Jonas', 'Sofia', 'Klaus',
+  'Alma', 'Bastian', 'Cosima', 'Dietrich', 'Edda', 'Florian', 'Gisela', 'Hugo', 'Ida', 'Jakob', 'Katrin', 'Leopold', 'Mina', 'Nikolas', 'Ottilie', 'Pascal', 'Renata', 'Silvan', 'Thea', 'Ulrich', 'Viola', 'Wendel', 'Adela', 'Benno', 'Dorothea', 'Konrad', 'Lenz', 'Magda', 'Rosa', 'Veit'];
 export const NATURES = ['curious and full of questions', 'quiet, watchful and gentle', 'loud, brave and always climbing things', 'dreamy, and fond of the sea', 'stubborn, funny and fair', 'careful with their hands and proud of it'];
 export const enroll = d => { BY_ID[d.id] = d; BY_NAME[d.name.toLowerCase()] = d.id; };
