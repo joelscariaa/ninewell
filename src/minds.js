@@ -1,6 +1,6 @@
 // Each villager thinks alone: a call sees only that person's own memories and feelings.
 import { BY_ID, BY_NAME } from './people.js';
-import { JOBS, PASTIMES, artsOf, shelfOf, SKILL, FORCES, PURPOSES, WORKS, clamp, level, usable, ageOf, stage, possible, siteName, heartOf, askedBy, MATTERS } from './sim.js';
+import { JOBS, PASTIMES, artsOf, shelfOf, SKILL, FORCES, PURPOSES, WORKS, clamp, level, usable, ageOf, stage, possible, siteName, heartOf, askedBy, MATTERS, openly } from './sim.js';
 
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
 // Price in neurons per token, from Cloudflare's Workers AI pricing page (December 2026).
@@ -109,7 +109,8 @@ feeling is how this exchange changed your feeling for the other person, from -2 
 action is what you will really go and do straight after this exchange. Choose it whenever you agree to something, announce something or are asked to act and are willing; what you say and what you do must match. Use none to carry on as you were. ${WORK}`;
 }
 
-function situation(s, p, c) {
+// Only the night's own thinking is alone: whatever is said or made anywhere else is heard by everybody, so the words of letters stay out of it.
+function situation(s, p, c, alone = false) {
   const name = k => s.inventions.find(i => i.key === k)?.name || k;
   const things = Object.entries(p.inv).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(', ');
   const roof = s.homes[p.home], built = Object.keys(WORKS).filter(k => s.sites[k].level).map(siteName), skills = Object.keys(p.skill).filter(k => level(p, k) > 1).map(k => SKILL[k]);
@@ -118,7 +119,7 @@ Hunger ${Math.round(p.hunger)}/100, thirst ${Math.round(p.thirst)}/100, energy $
 The village has built: ${built.join(', ') || 'nothing together yet'}.${s.project ? ` It is now raising a ${siteName(s.project)}.` : ''}${p.question ? ` The question that will not leave you: ${p.question}` : ''}
 ${s.found.length ? `Beyond the village, people have found: ${s.found.map(f => f.name ? `${f.name} (${f.seen})` : f.seen).join('; ')}.\n` : 'Nobody has yet found anything beyond the forest or the sea.\n'}${s.customs.length ? `Customs the village agreed on, which you may keep or break: ${s.customs.map(k => k.text).join('; ')}.\n` : ''}${p.calling ? `Lately you feel drawn to: ${p.calling}.\n` : ''}${p.lore.length ? `From books you know:\n${p.lore.slice(-3).map(l => `- ${l.title}: ${l.text}`).join('\n')}\n` : ''}Your faith in the Creator: ${Math.round(p.belief)}/100.${p.goal ? ` Your goal: ${p.goal}` : ''}
 Your memories:
-${p.mem.slice(-16).map(m => `- day ${m.day}: ${m.text}`).join('\n') || '- none yet'}`;
+${p.mem.slice(-16).map(m => alone ? m : openly(m)).map(m => `- day ${m.day}: ${m.text}`).join('\n') || '- none yet'}`;
 }
 
 const talkResult = r => {
@@ -130,7 +131,7 @@ const talkResult = r => {
 export function gossip(me, other, rnd = Math.random) {
   if (me.news && me.news.from !== other.id) return me.news.text;
   const third = Object.values(BY_ID).filter(o => o.id !== me.id && o.id !== other.id).map(o => o.name);
-  const about = me.mem.filter(m => third.some(n => m.text.includes(n)));
+  const about = me.mem.map(openly).filter(m => third.some(n => m.text.includes(n)));
   return about.length && rnd() < 0.7 ? about[Math.floor(rnd() * about.length)].text : null;
 }
 
@@ -171,11 +172,11 @@ const HEART = { court: 'court: ask to court them', marry: 'marry: ask to marry',
 export async function reflect(env, s, now, c, me) {
   const have = usable(me), could = possible(s), books = shelfOf(s), hearts = heartOf(s, me, now), m = s.matter && !(me.id in s.matter.votes) ? s.matter : null;
   const open = !s.matter && (s.quiet || 0) <= c.day && ageOf(me, now) >= 16, mayWrite = !me.wrote || c.day - me.wrote >= 12;
-  const user = `${situation(s, me, c)}
+  const user = `${situation(s, me, c, true)}
 Mixtures you already tried: ${me.tried.join(', ') || 'none'}.
 ${WORK}
 It is night and you are alone with your thoughts. Look back on what happened, then decide about the days ahead. Decide as yourself: want what you want, not what would please anybody.
-thought: what you honestly think tonight. lasting_memory: the one thing you must not forget. goal: what you want, in under 12 words.
+thought: what you honestly think tonight. lasting_memory: the one thing you must not forget. goal: what you want, in under 12 words. Others can sense all of these, so never repeat there what a letter to the Creator or an answer to one said.
 job: what you will do with your mornings. afternoon: what you will do with your afternoons; it may be the same or quite different. Both hold until you decide again. You need food and water to live, a sound house to stay well, and practice or a teacher to master better tools. If it is visit, put a villager's name in visit. If it is experiment, put exactly two of [${have.join(', ')}] in combine, choose a pair you have not tried, invent a short plain name for the thing you hope to make in name_for_it, and say in purpose what it should help with. You may dream up things nobody has ever seen, as long as the two parts could really do it. Otherwise leave those empty and purpose none.
 question: the one question about yourself or existence that you carry tonight, in under 16 words. wish_to_build: ${could.length ? `what the village should raise next, one of [${could.join(', ')}]` : 'leave empty'}.
 calling: the pursuit you find yourself most drawn to, in your own words, up to 4 words. It may be anything at all, or empty if nothing calls you. ${me.calling ? `Until now it was ${me.calling}; keep it unless you have truly changed.` : ''}

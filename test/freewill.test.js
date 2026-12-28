@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DAY_MS } from '../public/world.js';
 import { newWorld, step, heed, heartOf, propose, mayCourt, ageOf, note, openly } from '../src/sim.js';
-import { reflect, suits, compose } from '../src/minds.js';
+import { reflect, suits, compose, gossip, speak, answer } from '../src/minds.js';
 
 const seeded = (n = 1) => () => ((n = (n * 1103515245 + 12345) % 2147483648) / 2147483648);
 const T0 = Date.UTC(2026, 0, 1);
@@ -72,4 +72,14 @@ test('a phone hears of letters, births, weddings and finds, once each, however m
 test('visitors see that a letter was left or answered, never its words', () => {
   for (const text of ['I left a letter for the Creator under the oak: "my secret\nand more"', 'In a dream a voice answered my letter: "my secret']) assert.ok(!/secret|more/.test(openly({ day: 1, text }).text));
   assert.equal(openly({ day: 1, text: 'Tobias said: "good morning"' }).text, 'Tobias said: "good morning"');
+});
+
+test('the words of a letter stay out of gossip, talk and works, and are remembered only alone at night', async () => {
+  const s = newWorld(T0), p = s.people.elsie, c = { day: 1, hour: 20, sky: 'sun' }; let asked = '';
+  const env = { AI: { run: async (_m, r) => { asked = JSON.stringify(r); return { response: {} }; } } };
+  p.mem.push({ day: 1, weight: 3, text: 'I left a letter for the Creator under the oak: "I pity Tobias"' }, { day: 1, weight: 5, text: 'In a dream a voice answered my letter: "Pity Tobias less"' }); p.news = null;
+  for (let i = 0; i < 40; i++) assert.ok(!/pity/i.test(gossip(p, s.people.clara, () => i / 60) || ''));
+  const quiet = async f => { asked = ''; await f(); assert.ok(asked.includes('letter')); assert.ok(!/pity/i.test(asked)); };
+  await quiet(() => speak(env, s, T0, c, p, s.people.clara, [], null)); await quiet(() => answer(env, s, T0, c, p, 'Ann', 'What did you write?')); await quiet(() => compose(env, s, T0, c, p, [], []));
+  await reflect(env, s, T0, c, p); assert.ok(/I pity Tobias/.test(asked) && /Pity Tobias less/.test(asked));
 });
