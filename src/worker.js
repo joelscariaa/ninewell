@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DAY_MS, clock, posAt, blocked, isSea, arrived, findPath, W, H } from '../public/world.js';
 import { wakeWorld, step, findPair, remember, note, bond, lesson, give, climate, setSky, rouse, stage, ageOf, isBaby, siteName, costOf, publish, readBook, PASTIMES, WORKS, STAGES, FACTS, MAJOR, heed, propose, askedBy, clamp, dist, openly } from './sim.js';
-import { PEOPLE, BY_ID, BY_NAME } from './people.js';
+import { PEOPLE, BY_ID, BY_NAME, generation } from './people.js';
 import { budget, speak, answer, plainAnswer, knows, gossip, reflect, compose, openBook, study, recount, christen, DOING, CREATOR_LIMIT } from './minds.js';
 
 const TICK = 5000;
@@ -23,13 +23,13 @@ export class World extends DurableObject {
       await this.save(); // a reset must not be undone by a restart
       for (const p of Object.values(this.s.people)) p.talk = 0; // a restart ends any conversation
       this.s.ai.restUntil = 0;
-      this.listening = new Set();
+      this.listening = new Set(); this.kept = new Map();
     });
   }
 
   // Each visitor lives on their own socket, so they vanish when it closes and survive hibernation.
   players(except) {
-    return this.ctx.getWebSockets().filter(w => w !== except).map(w => w.deserializeAttachment()).filter(a => a?.name).map(({ creator, gaveAt, withAt, ...a }) => a);
+    return this.ctx.getWebSockets().filter(w => w !== except).map(w => w.deserializeAttachment()).filter(a => a?.name).map(({ creator, gaveAt, ...a }) => a);
   }
   save() { return this.ctx.storage.put('ninewell', this.s); }
   keep() { // shortcut: one stored value, so only the latest 300 works and 60 conversations; give each its own row to keep more
@@ -255,7 +255,7 @@ export class World extends DurableObject {
     return {
       t: 'state', now, born: s.born, players: this.players(), homes: s.homes, sites: s.sites, project: s.project && { key: s.project, name: siteName(s.project), done: Math.min(1, s.sites[s.project].work / costOf(s, s.project)) }, works: Object.fromEntries(Object.entries(WORKS).map(([k, w]) => [k, w.name])), sky: climate(s, now).sky, inventions: s.inventions, elder: s.elder, customs: s.customs, matter: s.matter && { by: s.matter.by, what: askedBy(s.matter), yes: Object.values(s.matter.votes).filter(Boolean).length, no: Object.values(s.matter.votes).filter(v => !v).length }, graves: s.graves.map(({ def, ...g }) => g), found: s.found, awake: budget(s, now).village,
       people: Object.values(s.people).map(p => ({
-        id: p.id, name: BY_ID[p.id].name, color: BY_ID[p.id].color, look: BY_ID[p.id].look, home: p.home, plot: BY_ID[p.id].plot ?? PEOPLE.indexOf(BY_ID[p.id]), parents: BY_ID[p.id].parents,
+        id: p.id, name: BY_ID[p.id].name, color: BY_ID[p.id].color, look: BY_ID[p.id].look, home: p.home, plot: BY_ID[p.id].plot ?? PEOPLE.indexOf(BY_ID[p.id]), parents: BY_ID[p.id].parents, gen: generation(p.id),
         age: ageOf(p, now), love: p.love, wed: p.wed, land: p.land, stage: stage(p), mind: p.mind, waking: STAGES[stage(p)], question: p.question, calling: p.calling, lore: p.lore.map(l => l.title), creed: p.creed, feuds: p.feuds, plan: p.later && [p.plan.do, p.later, p.evening], grasp: p.grasp,
         x: p.x, y: p.y, path: p.path, t0: p.t0, act: p.act?.do, boat: p.act?.boat, thirst: p.thirst, energy: p.energy, health: p.health, skill: p.skill, study: p.study, inv: p.inv, talking: p.talk > now, crop: p.crop, food: p.food,
         hunger: p.hunger, belief: p.belief, goal: p.goal, thought: p.thought, known: p.known, say: p.say,
@@ -314,8 +314,8 @@ export class World extends DurableObject {
       this.send({ t: 'moved', id: me.id, x, y });
       if (this.lead(Date.now())) this.send(this.view());
     } else if (m?.t === 'with') { // somebody stops in front of a villager, or begins to type
-      const p = this.near(me, 5).find(p => p.id === m.to); if (!p) return;
-      ws.serializeAttachment({ ...me, with: p.id, withAt: Date.now() }); this.stay(Date.now()); this.send(this.view());
+      const p = this.near(me, 5).find(p => p.id === m.to); if (!p || me.with === p.id || this.weary(p.id, Date.now())) return;
+      ws.serializeAttachment({ ...me, with: p.id }); this.stay(Date.now()); this.send(this.view());
     } else if (m?.t === 'say') await this.hear(ws, me, m);
     else if (['give', 'reveal', 'dream'].includes(m?.t) && !me.creator) this.send({ t: 'silent', why: 'Only the Creator can do that.' }, ws);
     else if (m?.t === 'give') await this.give(ws, me, m);
@@ -333,7 +333,7 @@ export class World extends DurableObject {
     const text = String(m.text ?? '').replace(/\s+/g, ' ').trim().replace(/^\(+/, '').slice(0, 300);
     const p = text && this.reach(ws, me, m.to);
     if (!p) return;
-    ws.serializeAttachment({ ...ws.deserializeAttachment(), say: { text, at: Date.now() }, with: p.id, withAt: Date.now() });
+    ws.serializeAttachment({ ...ws.deserializeAttachment(), say: { text, at: Date.now() }, with: p.id }); this.kept.delete(p.id);
     this.log('visitor', text, me.name, p.id);
     await this.respond(ws, me, p, text);
   }
@@ -353,7 +353,7 @@ export class World extends DurableObject {
     if (wait > 0) return this.send({ t: 'silent', why: `Your power returns in ${wait} seconds.` }, ws);
     const seen = this.s.log.at(-1), what = give(this.s, p, m.kind, me.name, now);
     if (!what) return;
-    ws.serializeAttachment({ ...me, gaveAt: now, with: p.id, withAt: now });
+    ws.serializeAttachment({ ...me, gaveAt: now, with: p.id }); this.kept.delete(p.id);
     if (knows(p, me.name)) p.belief = clamp(p.belief + 4, 0, 100);
     this.sendLog(seen);
     // A gift is only a miracle to those who already know who is giving it.
@@ -420,15 +420,18 @@ export class World extends DurableObject {
     } finally { this.listening.delete(p.id); }
   }
 
-  // Whoever is being spoken to stays, until the visitor walks away, leaves, or has been silent for five minutes: nobody starves on their feet.
+  // Whoever is being spoken to stays, until the visitor walks away, leaves, or five minutes pass without a word: nobody starves on their feet.
+  // The silence is counted for the villager, whoever stands there, and only words or a gift end it. After it they have two minutes to themselves.
+  weary(id, now) { const k = this.kept.get(id); if (k && now - k.last > 120000) this.kept.delete(id); else return !!k && now - k.since > 300000; return false; }
   stay(now) {
     for (const w of this.ctx.getWebSockets()) {
       const v = w.deserializeAttachment(); if (!v?.with) continue;
       const p = this.s.people[v.with];
-      if (!p || now - v.withAt > 300000 || dist(posAt(p, now), [v.x, v.y]) > 5) { w.serializeAttachment({ ...v, with: null }); continue; }
+      if (!p || this.weary(v.with, now) || dist(posAt(p, now), [v.x, v.y]) > 5) { w.serializeAttachment({ ...v, with: null }); continue; }
       if (p.follow || p.act?.do === 'sleep') continue;
       if (p.path) { [p.x, p.y] = arrived(p, now) ? posAt(p, now) : posAt(p, now).map(Math.round); p.path = null; }
       p.talk = Math.max(p.talk, now + 9000); // renewed with every beat
+      this.kept.set(p.id, { since: this.kept.get(p.id)?.since ?? now, last: now });
     }
   }
 

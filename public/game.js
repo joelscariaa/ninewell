@@ -171,7 +171,7 @@ function drawPeopleList() {
   for (const b of [...box.children]) if (!person(b.dataset.id)) b.remove();
   for (const p of S.people) if (!box.querySelector(`[data-id="${p.id}"]`)) {
     const b = el('button'), c = el('canvas'); b.dataset.id = p.id; b.onclick = () => pick(p.id);
-    face(c, p, 2); b.append(c, el('span', p.name)); box.append(b);
+    face(c, p, 2); const words = el('span', p.name); words.append(el('small', `Generation ${p.gen}`)); b.append(c, words); box.append(b);
   }
   for (const b of box.children) b.setAttribute('aria-pressed', picked === b.dataset.id);
 }
@@ -208,7 +208,7 @@ function drawCard() {
   face(pic, p, 4);
   const kids = S.people.filter(o => o.parents?.includes(p.id)).map(o => o.name);
   $('win-title').textContent = p.name;
-  words.append(el('p', `${p.age < 4 ? 'A baby' : `Aged ${p.age}`}. ${p.talking ? 'Talking' : doing(p)}.`), el('p', p.waking, 'waking'));
+  words.append(el('p', `${p.age < 4 ? 'A baby' : `Aged ${p.age}`}, generation ${p.gen}. ${p.talking ? 'Talking' : doing(p)}.`), el('p', p.waking, 'waking'));
   who.append(pic, words);
   if (p.age >= 4) { const go = el('button', '', 'main goto'); go.dataset.icon = 'talk'; go.append(el('span', 'Talk')); picture(go); go.setAttribute('aria-label', `Walk to ${p.name} and talk`); go.onclick = () => goTalk(p.id); who.append(go); }
   plate.append(who, bars([['Food', 100 - p.hunger], ['Water', 100 - p.thirst], ['Energy', p.energy], ['Health', p.health], ['House', home], ['Faith', p.belief], ['Mind', p.mind]]));

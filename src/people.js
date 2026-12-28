@@ -34,4 +34,6 @@ export const BY_NAME = Object.fromEntries(PEOPLE.map(p => [p.name.toLowerCase(),
 export const NAMES = ['Greta', 'Otto', 'Liesel', 'Emil', 'Marta', 'Anselm', 'Beatrix', 'Luka', 'Ingrid', 'Felix', 'Odette', 'Rufus', 'Hilde', 'Jonas', 'Sofia', 'Klaus',
   'Alma', 'Bastian', 'Cosima', 'Dietrich', 'Edda', 'Florian', 'Gisela', 'Hugo', 'Ida', 'Jakob', 'Katrin', 'Leopold', 'Mina', 'Nikolas', 'Ottilie', 'Pascal', 'Renata', 'Silvan', 'Thea', 'Ulrich', 'Viola', 'Wendel', 'Adela', 'Benno', 'Dorothea', 'Konrad', 'Lenz', 'Magda', 'Rosa', 'Veit'];
 export const NATURES = ['curious and full of questions', 'quiet, watchful and gentle', 'loud, brave and always climbing things', 'dreamy, and fond of the sea', 'stubborn, funny and fair', 'careful with their hands and proud of it'];
+// The founders, and whoever came from elsewhere, are the first generation; a child is one after the later of their parents.
+export const generation = id => { const up = BY_ID[id]?.parents; return up ? 1 + Math.max(...up.map(generation)) : 1; };
 export const enroll = d => { BY_ID[d.id] = d; BY_NAME[d.name.toLowerCase()] = d.id; };

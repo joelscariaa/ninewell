@@ -33,7 +33,7 @@ Anyone can watch without entering: drag to move over the map, scroll or pinch to
 
 ## Talking
 
-Talk on a villager's card walks you to them. Whoever you are speaking with stays (`stay` in `src/worker.js`) until you walk away, leave, or say nothing for five minutes; a promise they made you is carried out after that. Somebody who agreed to follow you follows at once.
+Talk on a villager's card walks you to them. Whoever you are speaking with stays (`stay` in `src/worker.js`) until you walk away, leave, or say nothing for five minutes (then nobody can hold them without speaking for two more); a promise they made you is carried out after that. Somebody who agreed to follow you follows at once.
 
 ## Android app
 

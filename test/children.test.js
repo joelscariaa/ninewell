@@ -19,3 +19,9 @@ test('children never court, however fond everyone is', () => {
     step(s, t, rnd); assert.ok(!kid.love && !kid.wed);
   }
 });
+
+test('a generation is counted from the founders, one after the later parent', async () => {
+  const { generation, enroll } = await import('../src/people.js');
+  enroll({ id: 'gen-a', name: 'Gen-a', parents: ['agnes', 'bruno'] }); enroll({ id: 'gen-b', name: 'Gen-b', parents: ['clara', 'gen-a'] });
+  assert.deepEqual(['agnes', 'gen-a', 'gen-b', 'a stranger'].map(generation), [1, 2, 3, 1]);
+});
