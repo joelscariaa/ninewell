@@ -20,3 +20,16 @@ An old European village of nine AI minds that runs day and night on Cloudflare's
 ## Android app
 
 `Ninewell.apk` puts a live window of the village on an Android home screen (Android 8 or later); a tap opens the village full screen. `bash android/build.sh` builds it with Android Studio's own tools. The window shows the live site with everything but the map hidden, so renaming `#map`, `#people` or `#time` in the page breaks it. Raise `versionCode` for each new version and keep `android/ninewell.keystore`: a phone refuses an update signed with another key.
+
+## Future scope: a world of villages
+
+Planned for later; none of this is built yet.
+
+- **Your own village:** everyone can start a small village of their own and name it as they like.
+- **Compare worlds:** see how other people's villages are growing beside yours.
+- **Trade goods:** villages exchange food, materials and inventions.
+- **Exchange villagers:** people can move from one village to another.
+- **Marriages between villages:** villagers from different villages can meet, marry and start families.
+- **Connect villages:** two owners can join their villages, so both worlds grow bigger.
+
+The aim is a real-world connection: people meet through the villages they look after. The villagers keep their free will here too, so owners open the road and each villager decides whether to take it.
