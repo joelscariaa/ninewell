@@ -49,7 +49,12 @@ await until(() => state().sky === 'snow', 'it snows');
 assert.ok(!watcher.got.slice(before - 3).some(m => m.t === 'log' && /snow/.test(m.e.text) && /joel|zoë/i.test(JSON.stringify(m.e))), 'the snow has no name on it');
 me.send({ t: 'sky', kind: 'sun' });
 await until(() => me.got.find(m => m.t === 'silent' && /only just turned/.test(m.why)), 'the sky rests between changes');
+me.send({ t: 'move', x: 40, y: 20 }); await until(() => state().players.some(q => q.name === name && q.x === 40), 'the Creator steps away'); // out of the way, or the villager would wait for the Creator too
 await talkTo(other, b.id, 'go fishing');
+const [bx, by] = [act(b.id).x, act(b.id).y];
+await new Promise(r => setTimeout(r, 12000));
+assert.ok(act(b.id).talking && !act(b.id).path && act(b.id).x === bx && act(b.id).y === by, 'they stay for as long as somebody is speaking with them');
+other.send({ t: 'move', x: 40, y: 20 });
 await until(() => act(b.id).act === 'fish', 'they go and fish when asked');
 const line = await until(() => watcher.got.find(m => m.t === 'log' && m.e.kind === 'talk' && state().people.some(p => p.id === m.e.to)), 'the villagers gossip afterwards', 50000);
 me.ws.close();

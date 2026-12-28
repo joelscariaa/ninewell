@@ -1,4 +1,4 @@
-import { W, H, SITES, PLOTS, OAK, WELL, FIRE, PLACES, isSea, canStep, findPath, posAt, clock } from './world.js';
+import { W, H, SITES, PLOTS, OAK, WELL, FIRE, PLACES, isSea, blocked, canStep, findPath, posAt, clock } from './world.js';
 import * as art from './art.js';
 import { soundscape, wantSound, setSound } from './sound.js';
 
@@ -8,7 +8,8 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const T = art.T, PIX = '"Jersey 20", monospace';
 let S = null, skew = 0, ws, myId = null, typed = null, myName = null, me = null, route = [], picked = null, target = null, cam = null, creator = false, retry = 1000;
 const keys = new Set();
-let waiting = null, heardAt = 0, seek = null, soughtAt = 0; // seek: whoever you are walking to, wherever they go
+let waiting = null, heardAt = 0, seek = null, soughtAt = 0, partner = null, wanted = null, heldAt = 0; // partner: whoever you are speaking with. wanted: whoever to walk to once you are in.
+// seek: whoever you are walking to, wherever they go
 const meet = /^#talk=([a-z]+)$/.exec(location.hash)?.[1], page = { '#letters': 'post', '#history': 'days' }[location.hash]; // the phone app opens the village on somebody, or on a page
 const now = () => Date.now() + skew;
 const person = id => S?.people.find(p => p.id === id);
@@ -39,18 +40,19 @@ function on(m) {
     skew = m.now - Date.now(); S = m; if (early) { early(); early = null; }
     const mine = m.players.find(p => p.id === myId);
     if (mine && !me) me = { x: mine.x, y: mine.y };
+    if (me && wanted) { const to = wanted; wanted = null; goTalk(to); } // you have just come in to speak with somebody
     drawPeopleList(); drawCard(); drawMade();
     for (const b of document.querySelectorAll('[data-sky]')) b.setAttribute('aria-pressed', b.dataset.sky === m.sky);
   } else if (m.t === 'history') { $('news').replaceChildren(); m.log.forEach(addLog); readShelf(m.log); readDays(); }
   else if (m.t === 'log') { addLog(m.e); if (m.e.kind === 'art' || m.e.kind === 'read') readShelf(); if (KEPT.includes(m.e.kind)) readDays(); }
   else if (m.t === 'letters') drawPost(m.letters);
   else if (m.t === 'moved') { const p = S?.players.find(p => p.id === m.id); if (p) { p.x = m.x; p.y = m.y; } }
-  else if (m.t === 'welcome') { creator = !!m.creator; myName = m.name; setEntered(m.id); $('gifts').hidden = document.querySelector('[data-open=post]').hidden = !creator; tell(`${matchMedia('(pointer: coarse)').matches ? 'Tap the ground' : 'Use the arrow keys, or click the ground,'} to walk. A boat waits at the pier.`); cv.focus(); if (person(meet)) { if (innerWidth > 760) pick(meet); seek = meet; } if (page === 'post' && creator) show('post'); }
+  else if (m.t === 'welcome') { creator = !!m.creator; myName = m.name; setEntered(m.id); $('gifts').hidden = document.querySelector('[data-open=post]').hidden = !creator; tell(`${matchMedia('(pointer: coarse)').matches ? 'Tap the ground' : 'Use the arrow keys, or click the ground,'} to walk. A boat waits at the pier.`); cv.focus(); if (person(meet)) { if (innerWidth > 760) pick(meet); wanted ||= meet; } if (page === 'post' && creator) show('post'); }
   else if (m.t === 'denied') { typed = null; showLow(); tell(m.why); }
   else if (m.t === 'silent') { waiting = null; tell(m.why); }
 }
 function setEntered(id) {
-  myId = id; if (!id) { me = null; route = []; waiting = null; }
+  myId = id; if (!id) { me = seek = partner = null; route = []; waiting = null; }
   $('said').hidden = true; showLow();
 }
 
@@ -185,6 +187,14 @@ function bars(rows) {
   for (const [name, v] of rows) { const m = el('meter'); Object.assign(m, { min: 0, max: 100, low: 30, high: 55, optimum: 100, value: v }); m.setAttribute('aria-label', name); m.style.setProperty('--bar', BAR[name]); const dd = el('dd'); dd.append(m); dl.append(el('dt', name), dd, el('dd', String(Math.round(v)))); }
   return dl;
 }
+// Walk to somebody, wherever they go, and stop to speak with them.
+function goTalk(id) {
+  const p = person(id); if (!p) return;
+  if (!me) { wanted = id; setLow(true); tell(`Enter first, and you will walk to ${p.name}.`); return $('name').focus(); }
+  seek = partner = id; soughtAt = 0; if (narrow()) pick(null); setLow(true);
+  tell(p.act === 'explore' && !p.path ? `${p.name} is somewhere in the forest. Wait for them at the end of the lane.` : `Walking to ${p.name}…`, true);
+}
+const hold = id => { partner = id; heldAt = Date.now(); if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'with', to: id })); }; // they stop, and wait for you
 let cardWas = '';
 function drawCard() {
   const p = person(picked), c = $('card');
@@ -199,8 +209,8 @@ function drawCard() {
   const kids = S.people.filter(o => o.parents?.includes(p.id)).map(o => o.name);
   $('win-title').textContent = p.name;
   words.append(el('p', `${p.age < 4 ? 'A baby' : `Aged ${p.age}`}. ${p.talking ? 'Talking' : doing(p)}.`), el('p', p.waking, 'waking'));
-  if (me && p.age >= 4) { const go = el('button', 'Walk over', 'goto'); go.onclick = () => { seek = p.id; soughtAt = 0; if (narrow()) pick(null); low = true; showLow(); tell(p.act === 'explore' && !p.path ? `${p.name} is somewhere in the forest. Wait for them at the end of the lane.` : ''); }; words.append(go); }
   who.append(pic, words);
+  if (p.age >= 4) { const go = el('button', '', 'main goto'); go.dataset.icon = 'talk'; go.append(el('span', 'Talk')); picture(go); go.setAttribute('aria-label', `Walk to ${p.name} and talk`); go.onclick = () => goTalk(p.id); who.append(go); }
   plate.append(who, bars([['Food', 100 - p.hunger], ['Water', 100 - p.thirst], ['Energy', p.energy], ['Health', p.health], ['House', home], ['Faith', p.belief], ['Mind', p.mind]]));
   c.replaceChildren(plate);
   if (p.question) c.append(el('p', `\u201c${p.question}\u201d`, 'question'));
@@ -287,7 +297,7 @@ $('enter').onsubmit = e => {
 $('speak').onsubmit = e => {
   e.preventDefault(); const text = $('words').value.trim();
   if (!text || !target || ws.readyState !== 1) return;
-  ws.send(JSON.stringify({ t: 'say', to: target, text })); $('words').value = ''; tell(`${nameOf(target)} is thinking…`, true);
+  partner = target; ws.send(JSON.stringify({ t: 'say', to: target, text })); $('words').value = ''; tell(`${nameOf(target)} is thinking…`, true);
   heardAt = person(target)?.say?.at || 0; waiting = target;
 };
 let sure = 0;
@@ -309,11 +319,13 @@ for (const b of document.querySelectorAll('[data-give]')) b.onclick = () => {
 
 for (const b of document.querySelectorAll('[data-sky]')) b.onclick = () => { tell(''); if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'sky', kind: b.dataset.sky })); };
 
+$('words').oninput = () => { if (target && me && (partner !== target || Date.now() - heldAt > 60000)) hold(target); }; // they notice you as soon as you begin
+
 const DIR = { ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0] };
 addEventListener('keydown', e => {
   if (/INPUT|BUTTON/.test(e.target.tagName) || e.ctrlKey || e.metaKey) return;
   if (e.key === '+' || e.key === '=') zoomBy(1.5); if (e.key === '-') zoomBy(1 / 1.5);
-  if (DIR[e.code]) { keys.add(e.code); route = []; seek = null; e.preventDefault(); }
+  if (DIR[e.code]) { keys.add(e.code); route = []; if (seek) tell(''); seek = null; e.preventDefault(); }
   if (e.code === 'Enter' && target) { setLow(true); $('words').focus(); e.preventDefault(); }
 });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
@@ -355,7 +367,7 @@ function tap(e) {
   const at = cv.width / cv.clientWidth, x = (e.clientX * at / cam.K + cam.x) / T - .5, y = (e.clientY * at / cam.K + cam.y) / T - .5;
   const hit = S.people.map(p => [p, posAt(p, now())]).find(([p, [a, b]]) => !HIDDEN.includes(p.act) && Math.hypot(a - x, b - .5 - y) < 1);
   if (hit) pick(hit[0].id);
-  seek = null; if (me) sky = null;
+  if (seek) tell(''); seek = null; if (me) sky = null;
   if (me) route = (findPath([me.x, me.y], [x, y]) || []).slice(1);
 }
 
@@ -363,9 +375,14 @@ const HIDDEN = ['sleep', 'baby', 'explore'];
 let sentAt = 0, sent = '';
 function walk(dt) {
   if (!me) return;
-  if (seek && performance.now() - soughtAt > 700) {
-    soughtAt = performance.now(); const to = person(seek);
-    if (!to || target === seek) { seek = null; route = []; } else route = (findPath([me.x, me.y], posAt(to, now())) || []).slice(1);
+  if (seek) {
+    const to = person(seek), [tx, ty] = to ? posAt(to, now()) : [], far = to && Math.hypot(tx - me.x, ty - me.y), away = to?.act === 'explore' && !to.path;
+    if (!to) { seek = null; route = []; tell(''); }
+    else if (!away && (far < 1.8 && far > .9 && Math.abs(ty - me.y) < .5 || far < 4 && soughtAt && !route.length)) { // at their side, or as near as the ground allows
+      seek = null; route = []; hold(to.id); if (Math.abs(tx - me.x) > .01) facing.set(myId, tx - me.x);
+      tell(to.act === 'sleep' ? `${to.name} is asleep. Speak to wake them.` : `${to.name} stops and turns to you.`);
+      if (!matchMedia('(pointer: coarse)').matches) $('words').focus();
+    } else if (performance.now() - soughtAt > 700) { soughtAt = performance.now(); const near = me.x < tx ? -1.5 : 1.5, from = [me.x, me.y]; route = ([near, -near].map(d => [Math.round(tx + d), Math.round(ty)]).filter(q => !blocked(...q) && !isSea(...q)).map(q => findPath(from, q)).find(Boolean) || findPath(from, [tx, ty]) || []).slice(1); }
   }
   let dx = 0, dy = 0;
   for (const k of keys) { dx += DIR[k][0]; dy += DIR[k][1]; }
@@ -384,13 +401,15 @@ function walk(dt) {
   if (at !== sent && performance.now() - sentAt > 250 && ws.readyState === 1) {
     sent = at; sentAt = performance.now(); ws.send(JSON.stringify({ t: 'move', x: +me.x.toFixed(2), y: +me.y.toFixed(2) }));
   }
-  let best = 4; const was = target; target = null;
+  let best = 4; const was = target; target = null; let kept = null;
   for (const p of S.people) { // sleepers can be woken from their door
     const [x, y] = posAt(p, now()), d = Math.hypot(x - me.x, y - me.y);
     if (d < best && p.age >= 4 && (p.act !== 'explore' || p.path)) { best = d; target = p.id; }
+    if (p.id === partner && !seek) { if (d < 5 && (p.act !== 'explore' || p.path)) kept = p.id; else partner = null; } // a passer-by does not come between you
   }
+  target = kept || target;
   const T0 = person(target), label = !T0 ? 'Walk up to someone to talk'
-    : `Talk to ${T0.name}${T0.act === 'sleep' ? ', who is asleep' : ''}${T0.faces.includes(myName.toLowerCase()) ? ', who knows you are the Creator' : ''}`;
+    : `${kept ? 'Talking with' : 'Talk to'} ${T0.name}${T0.act === 'sleep' ? ', who is asleep' : ''}${T0.faces.includes(myName.toLowerCase()) ? ', who knows you are the Creator' : ''}`;
   if (label !== $('to').textContent) $('to').textContent = label;
   if (target !== was) for (const b of $('speak').querySelectorAll('input, #send, #reveal, [data-give]')) b.disabled = !target;
   if (waiting && (person(waiting)?.say?.at || 0) > heardAt) { const p = person(waiting); waiting = null; tell(''); answer(p); }
@@ -529,7 +548,7 @@ function frame(t) {
     if (moving) { const [nx] = posAt(p, n + 250); if (Math.abs(nx - x) > .02) facing.set(p.id, nx - x); }
     else if (p.talking || shows(p.say)) { const o = me && Math.hypot(me.x - x, me.y - y) < 5 ? me : S.people.find(o => o !== p && Math.hypot(o.x - x, o.y - y) < 4.5); if (o && o.x !== x) facing.set(p.id, o.x - x); }
     const [X, Y] = stand(p, x, y, moving, !p.talking && JOBS_SEEN.includes(p.act) ? p.act : p.act === 'voyage' ? 'voyage' : null);
-    words.push({ X, Y, name: p.name, say: waiting === p.id ? '. . .' : shows(p.say) && p.say.at !== answered ? p.say.text : '', act: p.talking || moving ? '' : doing(p), me: target === p.id });
+    words.push({ X, Y, name: p.name, say: waiting === p.id ? '. . .' : shows(p.say) && p.say.at !== answered ? p.say.text : '', act: S.players.some(q => q.with === p.id) && p.talking && !moving ? 'Listening' : p.talking || moving ? '' : doing(p), me: target === p.id });
   }
   for (const q of S.players) {
     const mine = q.id === myId && me, [x, y] = mine ? [me.x, me.y] : [q.x, q.y], was = q.px ?? x; if (Math.abs(x - was) > .01) { facing.set(q.id, x - was); q.moved = t; } q.px = x;

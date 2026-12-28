@@ -121,7 +121,8 @@ h1 { margin: 21px 3px 0; padding: .1em .45em .16em; font-size: 64px; color: #f9d
 .who { display: flex; gap: .7rem; align-items: flex-end; margin-bottom: .6rem; }
 .who canvas, #said canvas { flex: none; background: #5f97a8; box-shadow: 0 0 0 3px var(--ink), inset 0 -12px #437391; }
 .waking { color: #c6b2e8; }
-.goto { font-size: 13px; margin: 9px 3px 3px; }
+.who > div { flex: 1; min-width: 0; }
+.goto { flex: none; align-self: center; display: flex; flex-direction: column; align-items: center; gap: .35rem; font: 20px/1 "Jersey 20", monospace; padding-inline: .9rem; }
 .question { padding: .5rem .6rem; background: var(--worn); color: #404e70; }
 #card dl { display: grid; grid-template-columns: auto 1fr 2rem; gap: 2px .6rem; align-items: center; margin: 0; }
 #card dd { margin: 0; text-align: right; }

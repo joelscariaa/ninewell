@@ -29,7 +29,7 @@ export class World extends DurableObject {
 
   // Each visitor lives on their own socket, so they vanish when it closes and survive hibernation.
   players(except) {
-    return this.ctx.getWebSockets().filter(w => w !== except).map(w => w.deserializeAttachment()).filter(a => a?.name).map(({ creator, gaveAt, ...a }) => a);
+    return this.ctx.getWebSockets().filter(w => w !== except).map(w => w.deserializeAttachment()).filter(a => a?.name).map(({ creator, gaveAt, withAt, ...a }) => a);
   }
   save() { return this.ctx.storage.put('ninewell', this.s); }
   keep() { // shortcut: one stored value, so only the latest 300 works and 60 conversations; give each its own row to keep more
@@ -76,7 +76,7 @@ export class World extends DurableObject {
     await this.ctx.storage.setAlarm(Date.now() + TICK);
     try {
       const now = Date.now(), seen = this.s.log.at(-1);
-      this.lead(now);
+      this.lead(now); this.stay(now);
       const c = step(this.s, now);
       this.sendLog(seen);
       await this.record();
@@ -313,6 +313,9 @@ export class World extends DurableObject {
       ws.serializeAttachment({ ...me, x, y });
       this.send({ t: 'moved', id: me.id, x, y });
       if (this.lead(Date.now())) this.send(this.view());
+    } else if (m?.t === 'with') { // somebody stops in front of a villager, or begins to type
+      const p = this.near(me, 5).find(p => p.id === m.to); if (!p) return;
+      ws.serializeAttachment({ ...me, with: p.id, withAt: Date.now() }); this.stay(Date.now()); this.send(this.view());
     } else if (m?.t === 'say') await this.hear(ws, me, m);
     else if (['give', 'reveal', 'dream'].includes(m?.t) && !me.creator) this.send({ t: 'silent', why: 'Only the Creator can do that.' }, ws);
     else if (m?.t === 'give') await this.give(ws, me, m);
@@ -330,7 +333,7 @@ export class World extends DurableObject {
     const text = String(m.text ?? '').replace(/\s+/g, ' ').trim().replace(/^\(+/, '').slice(0, 300);
     const p = text && this.reach(ws, me, m.to);
     if (!p) return;
-    ws.serializeAttachment({ ...ws.deserializeAttachment(), say: { text, at: Date.now() } });
+    ws.serializeAttachment({ ...ws.deserializeAttachment(), say: { text, at: Date.now() }, with: p.id, withAt: Date.now() });
     this.log('visitor', text, me.name, p.id);
     await this.respond(ws, me, p, text);
   }
@@ -350,7 +353,7 @@ export class World extends DurableObject {
     if (wait > 0) return this.send({ t: 'silent', why: `Your power returns in ${wait} seconds.` }, ws);
     const seen = this.s.log.at(-1), what = give(this.s, p, m.kind, me.name, now);
     if (!what) return;
-    ws.serializeAttachment({ ...me, gaveAt: now });
+    ws.serializeAttachment({ ...me, gaveAt: now, with: p.id, withAt: now });
     if (knows(p, me.name)) p.belief = clamp(p.belief + 4, 0, 100);
     this.sendLog(seen);
     // A gift is only a miracle to those who already know who is giving it.
@@ -411,10 +414,22 @@ export class World extends DurableObject {
         if (!['visit', 'rest', ...PASTIMES].includes(then)) p.plan = { do: then };
       }
       p.talk = Date.now() + (then ? 4000 : 20000); // otherwise stay a moment in case there is more
-      this.lead(Date.now());
+      this.lead(Date.now()); this.stay(Date.now());
       this.send(this.view());
       await this.save();
     } finally { this.listening.delete(p.id); }
+  }
+
+  // Whoever is being spoken to stays, until the visitor walks away, leaves, or has been silent for five minutes: nobody starves on their feet.
+  stay(now) {
+    for (const w of this.ctx.getWebSockets()) {
+      const v = w.deserializeAttachment(); if (!v?.with) continue;
+      const p = this.s.people[v.with];
+      if (!p || now - v.withAt > 300000 || dist(posAt(p, now), [v.x, v.y]) > 5) { w.serializeAttachment({ ...v, with: null }); continue; }
+      if (p.follow || p.act?.do === 'sleep') continue;
+      if (p.path) { [p.x, p.y] = arrived(p, now) ? posAt(p, now) : posAt(p, now).map(Math.round); p.path = null; }
+      p.talk = Math.max(p.talk, now + 9000); // renewed with every beat
+    }
   }
 
   // Keeps followers at the heels of the visitor they agreed to walk with.
